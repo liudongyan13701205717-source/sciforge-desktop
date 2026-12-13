@@ -306,18 +306,25 @@
     }
   }
 
-  function finishToolCard(card, ok, output) {
-    var text = formatResult(output);
+  /* 统一的输出渲染：截断 + 折叠注记 + 元数据（addToolCard 与 finishToolCard 共用）。 */
+  function renderOutputInto(out, text, card) {
     var capped = capOutput(text);
-    card._fullText = text;
-    card._capped = capped.hidden;
-    card._ok = ok;
-    var out = card.querySelector('.tool-output');
+    if (card) {
+      card._fullText = text;
+      card._capped = capped.hidden;
+    }
     clear(out);
     out.appendChild(el('div', 'tool-output-text', capped.text));
     if (capped.hidden > 0) {
       out.appendChild(el('div', 'tool-folded-note', '…（另有 ' + capped.hidden + ' 行已折叠，仅显示前 ' + MAX_OUTPUT_LINES + ' 行）'));
     }
+    return capped;
+  }
+
+  function finishToolCard(card, ok, output) {
+    var text = formatResult(output);
+    var capped = renderOutputInto(card.querySelector('.tool-output'), text, card);
+    card._ok = ok;
     var status = card.querySelector('.tool-status');
     clear(status);
     status.appendChild(el('span', ok ? 'tool-ok' : 'tool-err', ok ? '✓' : '✗'));
@@ -357,7 +364,7 @@
 
     var out = el('div', 'tool-output');
     if (ev.ok === null) out.appendChild(el('div', 'tool-output-text', ''));
-    else out.appendChild(el('div', 'tool-output-text', formatResult(ev.result)));
+    else renderOutputInto(out, formatResult(ev.result), card);
     card.appendChild(out);
 
     var actions = el('div', 'tool-actions');
@@ -593,6 +600,11 @@
         var n = Number(raw);
         if (!isFinite(n)) throw new Error(param.name + '：不是合法数值');
         args[param.name] = n;
+        return;
+      }
+      if (c.type === 'str' || c.type === 'string') {
+        if (raw === '' && param.required) throw new Error(param.name + '：必填');
+        args[param.name] = raw;
         return;
       }
       args[param.name] = raw;

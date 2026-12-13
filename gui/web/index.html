@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>sciforge</title>
+<link rel="stylesheet" href="app.css">
+<script src="qwebchannel.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-actions"><button id="new-chat">+ 新对话</button></div>
+    <section class="sb-section" id="sessions-section">
+      <h2>会话</h2>
+      <div id="sessions" class="sb-list"></div>
+    </section>
+    <section class="sb-section" id="tools-section">
+      <h2>工具库</h2>
+      <input id="tool-filter" class="tool-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
+      <div id="tool-tree" class="sb-list"></div>
+    </section>
+    <div class="sb-footer"><button id="settings-btn">⚙ 设置</button></div>
+  </aside>
+  <main id="main">
+    <header id="titlebar">
+      <span class="product">sciforge</span><span class="sep">·</span><span id="mode-label" class="dim">本地</span><span class="sep">·</span><span id="path-label" class="dim">~/.sciforge-desktop</span>
+    </header>
+    <div id="chat" class="chat-flow"></div>
+    <div id="bottom">
+      <div id="statusbar" class="statusbar" hidden></div>
+      <div id="composer-slot">
+        <textarea id="composer" rows="3" spellcheck="false" autocomplete="off"></textarea>
+        <div id="tool-overlay" class="overlay" hidden>
+          <input id="overlay-filter" class="overlay-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
+          <div id="overlay-list" class="overlay-list"></div>
+          <div id="overlay-hint" class="overlay-hint">↑↓/jk 移动 · 0-9 快选 · Tab 进表单 · Enter 选中 · Esc 取消</div>
+        </div>
+        <div id="tool-form" class="tool-form" hidden>
+          <div id="tool-form-title" class="tool-form-title"></div>
+          <div id="tool-form-body" class="tool-form-body"></div>
+          <div id="tool-form-feedback" class="tool-form-feedback"></div>
+          <div id="tool-form-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="approval-form" class="approval-form" hidden>
+          <div id="approval-title" class="approval-title"></div>
+          <div id="approval-summary" class="approval-summary"></div>
+          <div id="approval-feedback" class="approval-feedback"></div>
+          <div id="approval-actions" class="approval-actions"></div>
+        </div>
+      </div>
+      <div id="hint" class="hint"><b>⏎</b> 发送 · <b>Esc</b> 中断 · <b>@</b> 工具 · <b>/</b> 命令 · <b>?</b> 帮助</div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

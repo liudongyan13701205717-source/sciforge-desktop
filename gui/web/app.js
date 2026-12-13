@@ -1,0 +1,1179 @@
+/* sciforge 桌面端前端。零外链、零构建：原生 JS + 已 vendored 的 qwebchannel.js。
+ *
+ * 两种运行形态，共用同一套渲染链（手动/演示不分叉）：
+ *   1) demo 模式 —— QWebChannel 不可用（浏览器直开/截图）时按 URL hash
+ *      `#demo=empty|chat|running|error|approval|popup|form|done|longout`
+ *      渲染假数据；DEMO_MANIFEST 提供与真实 manifest 同形的工具子集，
+ *      因此侧栏树 / @弹层 / schema 表单 / 工具卡片在 demo 下同样可交互。
+ *   2) 桥模式 —— QWebEngine 内：QWebChannel 连 Backend，bootstrap() 后按
+ *      信号事件驱动同一套渲染链。
+ */
+(function () {
+  'use strict';
+
+  /* ── 主题 ───────────────────────────────────────── */
+
+  var THEME_KEY = 'sciforge.theme';
+
+  function hashParams() {
+    var out = {};
+    var h = location.hash.replace(/^#/, '');
+    if (!h) return out;
+    h.split('&').forEach(function (pair) {
+      var kv = pair.split('=');
+      if (kv[0]) out[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || '');
+    });
+    return out;
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (e) {
+      /* file:// 或隐私模式下 localStorage 可能不可写，忽略 */
+    }
+  }
+
+  function initTheme() {
+    var params = hashParams();
+    var theme = params.theme;
+    if (theme !== 'light' && theme !== 'dark') {
+      try {
+        theme = localStorage.getItem(THEME_KEY);
+      } catch (e) {
+        theme = null;
+      }
+    }
+    if (theme !== 'light') theme = 'dark';
+    applyTheme(theme);
+  }
+
+  function toggleTheme() {
+    var cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  }
+
+  /* ── DOM ────────────────────────────────────────── */
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  var chat = document.getElementById('chat');
+  var statusbar = document.getElementById('statusbar');
+  var composer = document.getElementById('composer');
+  var composerSlot = document.getElementById('composer-slot');
+
+  function scrollBottom() {
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function _firstLine(text) {
+    var lines = String(text).split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim()) return lines[i].trim();
+    }
+    return '失败';
+  }
+
+  /* ── 渲染 API（桥与 demo 共用）───────────────────── */
+
+  function addUser(text) {
+    flushDelta();
+    var line = el('div', 'chat-line user', text);
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function addAgentId(name) {
+    var line = el('div', 'chat-line agent-id', name || 'codex');
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function addThinking(text) {
+    var line = el('div', 'chat-line thinking', '│ ' + (text || 'thinking…'));
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function addAssistant(text) {
+    flushDelta();
+    var line = el('div', 'chat-line assistant', text);
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function addNotice(text) {
+    flushDelta();
+    var line = el('div', 'chat-line notice', text);
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function addError(text) {
+    flushDelta();
+    var line = el('div', 'chat-line error', text);
+    chat.appendChild(line);
+    scrollBottom();
+    return line;
+  }
+
+  function formatResult(result) {
+    if (result === undefined || result === null) return '';
+    if (typeof result === 'string') return result;
+    try {
+      return JSON.stringify(result, null, 2);
+    } catch (e) {
+      return String(result);
+    }
+  }
+
+  function lineCount(text) {
+    return String(text).split('\n').length;
+  }
+
+  /* 超长输出安全闸：最多显示 400 行，其余只报数（复制仍给全文）。 */
+  var MAX_OUTPUT_LINES = 400;
+
+  function capOutput(text) {
+    var lines = String(text).split('\n');
+    if (lines.length <= MAX_OUTPUT_LINES) {
+      return { text: String(text), hidden: 0 };
+    }
+    return {
+      text: lines.slice(0, MAX_OUTPUT_LINES).join('\n'),
+      hidden: lines.length - MAX_OUTPUT_LINES
+    };
+  }
+
+  function argsSummary(args) {
+    if (!args) return '';
+    var keys = Object.keys(args);
+    if (!keys.length) return '';
+    return keys.map(function (k) {
+      var v = args[k];
+      var s;
+      if (v === null || v === undefined) s = 'null';
+      else if (typeof v === 'object') s = Array.isArray(v) ? '[' + v.length + ' 项]' : '{…}';
+      else s = String(v);
+      if (s.length > 24) s = s.slice(0, 24) + '…';
+      return k + '=' + s;
+    }).join('  ');
+  }
+
+  function copyText(text, done) {
+    function fallback() {
+      var ta = el('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  function showStatus(text, kind) {
+    clear(statusbar);
+    var cls = 'status-text';
+    if (kind === 'working') cls += ' working';
+    else if (kind === 'ok') cls += ' ok';
+    else if (kind === 'err') cls += ' err';
+    statusbar.appendChild(el('span', cls, text));
+  }
+
+  function hideStatus() {
+    clear(statusbar);
+  }
+
+  /* ── 工具执行链 ─────────────────────────────────── */
+
+  var state = {
+    backend: null,          // QWebChannel 的 backend（桥模式）
+    demo: false,            // 是否 demo 模式
+    manifest: null,         // {generated_at, tools:[...]}
+    running: false,
+    currentCard: null,      // 正在跑的工具卡片
+    overlay: null,          // {items, index}
+    form: null,             // {tool, row, feedback}
+    approval: null,         // {name, args, feedback}
+    sessions: [],           // 会话列表（onSessions 回填）
+    currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
+    collapsedGroups: {}     // 侧栏分组收起态
+  };
+
+  function normalizeManifest(manifest) {
+    if (!manifest || !Array.isArray(manifest.tools)) return { tools: [] };
+    var tools = manifest.tools.filter(function (t) { return t && t.name; });
+    tools.sort(function (a, b) {
+      var ga = a.group || '其他';
+      var gb = b.group || '其他';
+      if (ga !== gb) return ga < gb ? -1 : 1;
+      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+    });
+    return { generated_at: manifest.generated_at, tools: tools };
+  }
+
+  function onManifest(manifest) {
+    state.manifest = normalizeManifest(manifest);
+    renderToolTree(document.getElementById('tool-filter') ? document.getElementById('tool-filter').value : '');
+    var pending = document.getElementById('manifest-pending');
+    if (pending) pending.remove();
+  }
+
+  function getToolByName(name) {
+    if (!state.manifest) return null;
+    for (var i = 0; i < state.manifest.tools.length; i++) {
+      if (state.manifest.tools[i].name === name) return state.manifest.tools[i];
+    }
+    return null;
+  }
+
+  function fakeToolResult(name, args) {
+    if (name === 'list_disciplines') {
+      return {
+        count: 1538,
+        categories: 11,
+        sample: ['人工智能', '机器学习', '计算机视觉', '自然语言处理', '强化学习', '机器人学']
+      };
+    }
+    if (name === 'get_discipline') {
+      return { discipline: args && args.discipline, exists: true, category: '计算机科学' };
+    }
+    if (name === 'check_novelty') {
+      return { idea: args && args.idea, novelty: 'medium', max_similarity: 0.41, similar: [] };
+    }
+    return { tool: name, args: args || {}, ok: true, note: '演示结果：demo 模式下不调用真实后端' };
+  }
+
+  /* 唯一的工具运行入口：审批门 → dispatchTool。 */
+  function runToolNow(name, args) {
+    var tool = getToolByName(name);
+    if (tool && tool.needs_approval) {
+      openApprovalForm(tool, args);
+      return;
+    }
+    dispatchTool(name, args);
+  }
+
+  function dispatchTool(name, args) {
+    closeOverlays();
+    if (state.running) {
+      showStatus('● 已有工具运行中 · ' + (state.currentCard ? state.currentCard._name : ''), 'working');
+      return;
+    }
+    state.running = true;
+    var card = addToolCard({ t: 'tool', name: name, args: args, ok: null, result: null });
+    state.currentCard = card;
+    showStatus('● Running · ' + name, 'working');
+    if (state.backend) {
+      try {
+        state.backend.runTool(name, JSON.stringify(args || {}));
+      } catch (e) {
+        finishToolCard(card, false, '调用失败：' + (e && e.message ? e.message : String(e)));
+      }
+    } else {
+      /* demo 假跑：与真实后端同样的「卡片 → 状态行」节奏。 */
+      setTimeout(function () {
+        finishToolCard(card, true, formatResult(fakeToolResult(name, args)));
+      }, 500);
+    }
+  }
+
+  function finishToolCard(card, ok, output) {
+    var text = formatResult(output);
+    var capped = capOutput(text);
+    card._fullText = text;
+    card._capped = capped.hidden;
+    card._ok = ok;
+    var out = card.querySelector('.tool-output');
+    clear(out);
+    out.appendChild(el('div', 'tool-output-text', capped.text));
+    if (capped.hidden > 0) {
+      out.appendChild(el('div', 'tool-folded-note', '…（另有 ' + capped.hidden + ' 行已折叠，仅显示前 ' + MAX_OUTPUT_LINES + ' 行）'));
+    }
+    var status = card.querySelector('.tool-status');
+    clear(status);
+    status.appendChild(el('span', ok ? 'tool-ok' : 'tool-err', ok ? '✓' : '✗'));
+    var folded = lineCount(capped.text) > 4;
+    card.classList.toggle('folded', folded);
+    if (folded) {
+      var st = card.querySelector('.tool-status-text');
+      if (st) st.textContent = '点击展开';
+    }
+    state.running = false;
+    state.currentCard = null;
+    showStatus(ok ? '✓ 完成 · ' + card._name : '✗ ' + _firstLine(text), ok ? 'ok' : 'err');
+    scrollBottom();
+  }
+
+  function addToolCard(ev) {
+    flushDelta();
+    var card = el('div', 'tool-card');
+    card._name = ev.name || '';
+    card._args = ev.args || {};
+
+    var head = el('div', 'tool-head');
+    var tree = el('span', 'tool-tree', '├');
+    var name = el('span', 'tool-name', ev.name || '(unknown)');
+    var statusText = el('span', 'tool-status-text', ev.ok === null ? '运行中' : (ev.ok ? '完成' : '失败'));
+    var status = el('span', 'tool-status');
+    if (ev.ok === null) status.appendChild(el('span', 'tool-running', '●'));
+    else status.appendChild(el('span', ev.ok ? 'tool-ok' : 'tool-err', ev.ok ? '✓' : '✗'));
+    head.appendChild(tree);
+    head.appendChild(name);
+    head.appendChild(statusText);
+    head.appendChild(status);
+    card.appendChild(head);
+
+    var args = argsSummary(ev.args);
+    if (args) card.appendChild(el('div', 'tool-args', args));
+
+    var out = el('div', 'tool-output');
+    if (ev.ok === null) out.appendChild(el('div', 'tool-output-text', ''));
+    else out.appendChild(el('div', 'tool-output-text', formatResult(ev.result)));
+    card.appendChild(out);
+
+    var actions = el('div', 'tool-actions');
+    var copyBtn = el('button', 'tool-action', '复制');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', function () {
+      copyText(card._fullText !== undefined ? card._fullText : formatResult(ev.result), function (ok) {
+        copyBtn.textContent = ok ? '已复制' : '复制失败';
+        setTimeout(function () { copyBtn.textContent = '复制'; }, 1200);
+      });
+    });
+    var rerunBtn = el('button', 'tool-action', '重跑');
+    rerunBtn.type = 'button';
+    rerunBtn.addEventListener('click', function () {
+      runToolNow(ev.name, card._args || {});
+    });
+    actions.appendChild(copyBtn);
+    actions.appendChild(rerunBtn);
+    card.appendChild(actions);
+
+    card.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.tool-actions')) return;
+      if (!card._fullText) return;
+      card.classList.toggle('folded');
+      var st = card.querySelector('.tool-status-text');
+      if (st) st.textContent = card.classList.contains('folded') ? '点击展开' : '点击折叠';
+    });
+
+    chat.appendChild(card);
+    scrollBottom();
+    return card;
+  }
+
+  /* ── 侧栏工具树 ─────────────────────────────────── */
+
+  function fuzzyScore(query, text) {
+    var q = query.toLowerCase();
+    var t = String(text).toLowerCase();
+    var idx = t.indexOf(q);
+    if (idx === 0) return 100;
+    if (idx > 0) return 60;
+    var qi = 0;
+    for (var i = 0; i < t.length && qi < q.length; i++) {
+      if (t[i] === q[qi]) qi++;
+    }
+    return qi === q.length ? 20 : 0;
+  }
+
+  function scoreTool(tool, q) {
+    if (!q) return 1;
+    return Math.max(
+      fuzzyScore(q, tool.name),
+      fuzzyScore(q, tool.summary || ''),
+      fuzzyScore(q, tool.group || ''),
+      fuzzyScore(q, (tool.params || []).map(function (p) { return p.name; }).join(' '))
+    );
+  }
+
+  function renderToolTree(filter) {
+    var host = document.getElementById('tool-tree');
+    if (!host) return;
+    clear(host);
+    if (!state.manifest) {
+      host.appendChild(el('div', 'tool-tree-empty', 'manifest 未就绪'));
+      return;
+    }
+    var q = (filter || '').trim();
+    var groups = {};
+    state.manifest.tools.forEach(function (tool) {
+      var s = scoreTool(tool, q);
+      if (s <= 0) return;
+      var g = tool.group || '其他';
+      (groups[g] = groups[g] || []).push({ tool: tool, score: s });
+    });
+    var names = Object.keys(groups).sort();
+    if (!names.length) {
+      host.appendChild(el('div', 'tool-tree-empty', '无匹配工具'));
+      return;
+    }
+    names.forEach(function (g) {
+      var items = groups[g].sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.tool.name < b.tool.name ? -1 : 1;
+      });
+      var group = el('div', 'tool-group');
+      var head = el('div', 'tool-group-head');
+      var arrow = el('span', 'tool-group-arrow', state.collapsedGroups[g] ? '▸' : '▾');
+      var label = el('span', 'tool-group-name', g);
+      var count = el('span', 'tool-group-count', String(items.length));
+      head.appendChild(arrow);
+      head.appendChild(label);
+      head.appendChild(count);
+      head.addEventListener('click', function () {
+        state.collapsedGroups[g] = !state.collapsedGroups[g];
+        renderToolTree(document.getElementById('tool-filter').value);
+      });
+      group.appendChild(head);
+      if (!state.collapsedGroups[g]) {
+        items.forEach(function (item) {
+          var t = item.tool;
+          var row = el('div', 'tool-item');
+          row.setAttribute('data-tool', t.name);
+          row.appendChild(el('span', 'tool-item-name', t.name));
+          if (t.needs_approval) row.appendChild(el('span', 'tool-item-badge', '需审批'));
+          row.title = (t.group || '') + ' / ' + t.name + (t.summary ? '\n' + t.summary : '');
+          row.addEventListener('click', function () { openToolForm(t); });
+          group.appendChild(row);
+        });
+      }
+      host.appendChild(group);
+    });
+  }
+
+  /* ── @ 工具弹层（替换 composer 原位）──────────────── */
+
+  function getOverlayItems() {
+    var q = document.getElementById('overlay-filter').value.trim();
+    if (!state.manifest) return [];
+    var scored = state.manifest.tools.map(function (tool) {
+      return { tool: tool, score: scoreTool(tool, q) };
+    }).filter(function (x) { return x.score > 0; });
+    scored.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.tool.name < b.tool.name ? -1 : 1;
+    });
+    return scored.map(function (x) { return x.tool; });
+  }
+
+  function renderOverlay() {
+    var list = document.getElementById('overlay-list');
+    var hint = document.getElementById('overlay-hint');
+    clear(list);
+    state.overlay.items.forEach(function (tool, i) {
+      var row = el('div', 'overlay-item' + (i === state.overlay.index ? ' sel' : ''));
+      var key = el('span', 'overlay-key', i < 9 ? String(i + 1) : '0');
+      var name = el('span', 'overlay-name', tool.name);
+      row.appendChild(key);
+      row.appendChild(name);
+      if (tool.needs_approval) row.appendChild(el('span', 'tool-item-badge', '需审批'));
+      row.title = (tool.group || '') + ' / ' + tool.name;
+      row.addEventListener('click', function () { selectOverlayItem(i); });
+      list.appendChild(row);
+    });
+    if (!state.overlay.items.length) list.appendChild(el('div', 'overlay-empty', '无匹配工具'));
+    if (hint) hint.textContent = '↑↓/jk 移动 · 0-9 快选 · Tab 进表单 · Enter 选中 · Esc 取消';
+  }
+
+  function selectOverlayItem(i) {
+    var tool = state.overlay.items[i];
+    if (!tool) return;
+    closeOverlays();
+    openToolForm(tool);
+  }
+
+  function openToolOverlay() {
+    closeOverlays();
+    composer.hidden = true;
+    var ov = document.getElementById('tool-overlay');
+    ov.hidden = false;
+    state.overlay = { items: getOverlayItems(), index: 0 };
+    renderOverlay();
+    var f = document.getElementById('overlay-filter');
+    f.value = '';
+    f.focus();
+  }
+
+  function moveOverlay(delta) {
+    var n = state.overlay.items.length;
+    if (!n) return;
+    state.overlay.index = (state.overlay.index + delta + n) % n;
+    renderOverlay();
+  }
+
+  /* ── schema 表单 ────────────────────────────────── */
+
+  function paramControl(param) {
+    var row = el('div', 'form-row');
+    var label = el('label', 'form-label', param.name + (param.required ? ' *' : ''));
+    label.title = param.desc || '';
+    row.appendChild(label);
+    var type = String(param.type || 'str');
+    var input;
+    if (type === 'int' || type === 'float' || type === 'number') {
+      input = el('input', 'form-input');
+      input.type = 'number';
+      if (type === 'float' || type === 'number') input.step = 'any';
+    } else if (type === 'bool' || type === 'boolean') {
+      input = el('input', 'form-checkbox');
+      input.type = 'checkbox';
+    } else if (type === 'str' || type === 'string') {
+      input = el('textarea', 'form-textarea');
+      input.rows = 1;
+    } else {
+      /* list / dict / Any —— 回落为 JSON 文本域（与 manifest 同源）。 */
+      input = el('textarea', 'form-json');
+      input.rows = 2;
+      input.value = JSON.stringify(param.default !== undefined ? param.default : (type === 'list' ? [] : {}));
+      input.setAttribute('data-type', type);
+    }
+    input.id = 'param-' + param.name;
+    row.appendChild(input);
+    if (param.default !== undefined && param.default !== null && input.type !== 'checkbox') {
+      var hintText = el('div', 'form-hint', '默认：' + JSON.stringify(param.default));
+      row.appendChild(hintText);
+    }
+    if (param.desc) {
+      var desc = el('div', 'form-desc', param.desc);
+      row.appendChild(desc);
+    }
+    return { row: row, input: input, type: type };
+  }
+
+  function collectForm() {
+    var f = state.form;
+    var args = {};
+    f.controls.forEach(function (c) {
+      var param = c.param;
+      var raw;
+      if (c.input.type === 'checkbox') {
+        args[param.name] = c.input.checked;
+        return;
+      }
+      raw = c.input.value;
+      if (raw === '' && !param.required) {
+        if (param.default !== undefined) args[param.name] = param.default;
+        return;
+      }
+      if (c.type === 'int' || c.type === 'float' || c.type === 'number') {
+        if (raw === '') {
+          if (param.required) throw new Error(param.name + '：必填');
+          return;
+        }
+        var n = Number(raw);
+        if (!isFinite(n)) throw new Error(param.name + '：不是合法数值');
+        args[param.name] = n;
+        return;
+      }
+      args[param.name] = raw;
+    });
+    f.controls.forEach(function (c) {
+      if (c.type === 'list' || c.type === 'dict' || c.type === 'Any') {
+        if (c.input.value.trim() === '') {
+          delete args[c.param.name];
+          return;
+        }
+        try {
+          args[c.param.name] = JSON.parse(c.input.value);
+        } catch (e) {
+          throw new Error(c.param.name + '：JSON 解析失败（' + e.message + '）');
+        }
+      }
+    });
+    f.controls.forEach(function (c) {
+      if (c.param.required && args[c.param.name] === undefined) {
+        throw new Error(c.param.name + '：必填');
+      }
+    });
+    return args;
+  }
+
+
+  function openToolForm(tool) {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('tool-form');
+    form.hidden = false;
+    var title = document.getElementById('tool-form-title');
+    clear(title);
+    title.appendChild(el('span', 'tool-form-name', tool.name));
+    if (tool.needs_approval) title.appendChild(el('span', 'tool-item-badge', '需审批'));
+
+    var body = document.getElementById('tool-form-body');
+    clear(body);
+    var controls = (tool.params || []).map(function (param) {
+      var c = paramControl(param);
+      c.param = param;
+      body.appendChild(c.row);
+      return c;
+    });
+    var feedback = document.getElementById('tool-form-feedback');
+    clear(feedback);
+    var actions = document.getElementById('tool-form-actions');
+    clear(actions);
+    var runBtn = el('button', 'form-run', '⏎ 运行');
+    runBtn.type = 'button';
+    runBtn.addEventListener('click', submitToolForm);
+    var cancelBtn = el('button', 'form-cancel', 'Esc 取消');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(runBtn);
+    actions.appendChild(cancelBtn);
+    state.form = { tool: tool, controls: controls, feedback: feedback };
+    form.dataset.tool = tool.name;
+    var first = body.querySelector('input, textarea');
+    if (first) first.focus();
+  }
+
+  function submitToolForm() {
+    var f = state.form;
+    if (!f) return;
+    var args;
+    try {
+      args = collectForm();
+    } catch (e) {
+      clear(f.feedback);
+      f.feedback.appendChild(el('div', 'form-error', '✗ ' + e.message));
+      return;
+    }
+    runToolNow(f.tool.name, args);
+  }
+
+  /* ── 审批表单（y/n；本地直调与 LLM 触发共用同一道门）── */
+
+  function openApprovalForm(tool, args) {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('approval-form');
+    form.hidden = false;
+    var title = document.getElementById('approval-title');
+    clear(title);
+    title.appendChild(el('span', null, '确认运行 ' + tool.name + '？'));
+    var summary = document.getElementById('approval-summary');
+    clear(summary);
+    summary.appendChild(el('div', 'tool-args', argsSummary(args)));
+    var feedback = document.getElementById('approval-feedback');
+    clear(feedback);
+    var actions = document.getElementById('approval-actions');
+    clear(actions);
+    var yes = el('button', 'form-run', 'y 允许');
+    yes.type = 'button';
+    yes.addEventListener('click', approveYes);
+    var no = el('button', 'form-cancel', 'n 拒绝');
+    no.type = 'button';
+    no.addEventListener('click', approveNo);
+    actions.appendChild(yes);
+    actions.appendChild(no);
+    state.approval = { name: tool.name, args: args, feedback: feedback };
+    yes.focus();
+  }
+
+  function approveYes() {
+    var a = state.approval;
+    if (!a) return;
+    closeOverlays();
+    dispatchTool(a.name, a.args);
+  }
+
+  function approveNo() {
+    var a = state.approval;
+    if (!a) return;
+    var name = a.name;
+    var args = a.args;
+    closeOverlays();
+    addToolCard({ t: 'tool', name: name, args: args, ok: false, result: '已取消' });
+    showStatus('✗ 已取消 · ' + name, 'err');
+  }
+
+  function closeOverlays() {
+    state.overlay = null;
+    state.form = null;
+    state.approval = null;
+    ['tool-overlay', 'tool-form', 'approval-form'].forEach(function (id) {
+      var node = document.getElementById(id);
+      if (node) node.hidden = true;
+    });
+    composer.hidden = false;
+    composer.focus();
+  }
+
+  /* ── 会话侧栏 ───────────────────────────────────── */
+
+  function renderSessions(sessions) {
+    var host = document.getElementById('sessions');
+    if (!host) return;
+    clear(host);
+    if (!sessions || !sessions.length) {
+      host.appendChild(el('div', 'sb-empty', '暂无会话'));
+      return;
+    }
+    sessions.forEach(function (s) {
+      var row = el('div', 'sb-item' + (s.id === state.currentSession ? ' sel' : ''));
+      row.setAttribute('data-session', s.id);
+      row.appendChild(el('span', 'sb-item-name', s.name || s.id));
+      row.addEventListener('click', function () {
+        if (state.backend && state.backend.loadSession) state.backend.loadSession(s.id);
+        else showStatus('● 演示模式 · 无法加载会话', 'working');
+      });
+      host.appendChild(row);
+    });
+  }
+
+  function onSessions(sessions) {
+    state.sessions = sessions || [];
+    renderSessions(state.sessions);
+  }
+
+  function onSessionLoaded(session) {
+    state.currentSession = session && session.id ? session.id : null;
+    clear(chat);
+    var turns = (session && session.turns) || [];
+    turns.forEach(function (turn) {
+      addUser(turn.user || '');
+      if (turn.assistant) addAssistant(turn.assistant);
+      (turn.tools || []).forEach(function (tc) {
+        addToolCard({
+          t: 'tool',
+          name: tc.name,
+          args: tc.args,
+          ok: tc.ok,
+          result: tc.result
+        });
+      });
+    });
+    renderSessions(state.sessions || []);
+  }
+
+  /* ── 桥事件 → 同一套渲染链 ───────────────────────── */
+
+  function onEvent(json) {
+    var ev;
+    try {
+      ev = typeof json === 'string' ? JSON.parse(json) : json;
+    } catch (e) {
+      addError('事件解析失败：' + e.message);
+      return;
+    }
+    if (!ev || !ev.kind) return;
+    switch (ev.kind) {
+      case 'user':
+        addUser(ev.text);
+        break;
+      case 'assistant_delta':
+        appendDelta(ev.text);
+        break;
+      case 'assistant_text':
+        addAssistant(ev.text);
+        break;
+      case 'tool_status':
+        onToolStatus(ev);
+        break;
+      case 'tool_card':
+        state.currentCard = addToolCard(ev);
+        state.running = true;
+        break;
+      case 'approval':
+        addNotice('需要审批：' + (ev.name || '') + '（call_id=' + (ev.call_id || '') + '）');
+        break;
+      case 'notice':
+        addNotice(ev.text || '');
+        break;
+      case 'error':
+        addError(ev.text || ev.error || '未知错误');
+        break;
+      default:
+        break;
+    }
+  }
+
+  var _deltaLine = null;
+
+  function appendDelta(text) {
+    if (!_deltaLine) {
+      _deltaLine = el('div', 'chat-line assistant');
+      chat.appendChild(_deltaLine);
+    }
+    _deltaLine.textContent += (text || '');
+    scrollBottom();
+  }
+
+  function flushDelta() {
+    _deltaLine = null;
+  }
+
+  /* bridge 的 tool_status 串形如 "Running · <name>" / "✓ 完成 · Nms" / "✗ <错误>"，
+   * 必须按前缀分派，不能整串相等比较。 */
+  function onToolStatus(ev) {
+    var status = String(ev.status || '');
+    if (status.indexOf('Running') === 0) {
+      state.running = true;
+      showStatus('● ' + status, 'working');
+      return;
+    }
+    if (status.indexOf('✓') === 0) {
+      state.running = false;
+      showStatus(status, 'ok');
+      return;
+    }
+    if (status.indexOf('✗') === 0) {
+      state.running = false;
+      if (state.currentCard) finishToolCard(state.currentCard, false, status.replace(/^✗\s*/, ''));
+      else showStatus(status, 'err');
+      return;
+    }
+    showStatus(status, 'working');
+  }
+
+  function onStateChanged(json) {
+    var st;
+    try {
+      st = typeof json === 'string' ? JSON.parse(json) : json;
+    } catch (e) {
+      return;
+    }
+    if (!st) return;
+    if (st.busy === false && state.running && !state.currentCard) {
+      state.running = false;
+      hideStatus();
+    }
+    if (st.busy === true) flushDelta();
+  }
+
+  /* ── demo 数据（与真实 manifest 同形，保证同一渲染链可跑）── */
+
+  var DEMO_MANIFEST = normalizeManifest({
+    generated_at: 'demo',
+    tools: [
+      {
+        name: 'list_disciplines', group: '发现', needs_approval: false,
+        summary: '列出全部 1538 个学科及其分类',
+        params: []
+      },
+      {
+        name: 'get_discipline', group: '发现', needs_approval: false,
+        summary: '查询单个学科的分类与上级路径',
+        params: [
+          { name: 'discipline', type: 'str', required: true, desc: '学科名，需存在于 list_disciplines 结果中' }
+        ]
+      },
+      {
+        name: 'science_venue_search', group: '检索', needs_approval: false,
+        summary: '按关键词检索会议/期刊并返回结构化条目',
+        params: [
+          { name: 'query', type: 'str', required: true, desc: '检索关键词' },
+          { name: 'limit', type: 'int', required: false, default: 10, desc: '返回条数上限' }
+        ]
+      },
+      {
+        name: 'compare_metrics', group: '分析', needs_approval: false,
+        summary: '对多篇论文的指标做对比并给出一致性结论',
+        params: [
+          { name: 'papers', type: 'list', required: true, desc: '论文标识数组，JSON 数组' },
+          { name: 'metrics', type: 'list', required: false, default: [], desc: '指标名数组' }
+        ]
+      },
+      {
+        name: 'check_novelty', group: '分析', needs_approval: false,
+        summary: '对研究想法做新颖性检查，返回最高相似度',
+        params: [
+          { name: 'idea', type: 'str', required: true, desc: '研究想法描述' },
+          { name: 'strict', type: 'bool', required: false, default: false, desc: '是否启用严格阈值' }
+        ]
+      },
+      {
+        name: 'run_panel', group: '绘图', needs_approval: false,
+        summary: '按版式描述生成多子图面板',
+        params: [
+          { name: 'layout', type: 'Any', required: true, desc: '版式对象（源仓函数无类型注解，manifest 记为 Any）' }
+        ]
+      },
+      {
+        name: 'reproduce_paper', group: '产出', needs_approval: true,
+        summary: '复现论文：拉取代码、跑实验、归档结果（写操作）',
+        params: [
+          { name: 'paper_id', type: 'str', required: true, desc: '论文标识' }
+        ]
+      },
+      {
+        name: 'export_document', group: '产出', needs_approval: true,
+        summary: '导出文档到磁盘（写操作）',
+        params: [
+          { name: 'doc_id', type: 'str', required: true, desc: '文档标识' },
+          { name: 'fmt', type: 'str', required: false, default: 'markdown', desc: '导出格式' }
+        ]
+      }
+    ]
+  });
+
+  var DEMO_LONG_OUTPUT = (function () {
+    var lines = [];
+    for (var i = 1; i <= 3000; i++) {
+      lines.push('第 ' + i + ' 行 · list_disciplines 演示输出：学科 ' + i + ' / 1538');
+    }
+    return lines.join('\n');
+  })();
+
+  function enterDemo() {
+    var params = hashParams();
+    var mode = params.demo;
+    if (!mode) return;
+    state.demo = true;
+    state.manifest = DEMO_MANIFEST;
+    renderToolTree('');
+    clear(chat);
+    var pending = document.getElementById('manifest-pending');
+    if (pending) pending.remove();
+    var ml = document.getElementById('mode-label');
+    if (ml) ml.textContent = '演示';
+
+    if (mode === 'empty') return;
+    if (mode === 'chat') {
+      addAgentId('codex');
+      addUser('帮我查一下「强化学习」这个学科属于哪个大类？');
+      addAssistant('我来查一下 list_disciplines 与 get_discipline。');
+      addToolCard({
+        t: 'tool', name: 'get_discipline',
+        args: { discipline: '强化学习' }, ok: true,
+        result: '{\n  "discipline": "强化学习",\n  "category": "计算机科学",\n  "parents": ["计算机科学", "人工智能"]\n}'
+      });
+      addAssistant('「强化学习」属于「计算机科学 / 人工智能」大类，共 1538 个学科中的一员。');
+      return;
+    }
+    if (mode === 'running') {
+      addUser('跑一下 run_panel');
+      addToolCard({ t: 'tool', name: 'run_panel', args: { layout: { rows: 2, cols: 2 } }, ok: null, result: null });
+      showStatus('● Running · run_panel', 'working');
+      return;
+    }
+    if (mode === 'error') {
+      addUser('跑一下 get_discipline（错参演示）');
+      addToolCard({
+        t: 'tool', name: 'get_discipline', args: { discipline: '不存在的学科' }, ok: false,
+        result: "✗ 未知学科「不存在的学科」：不在 1538 个学科清单内"
+      });
+      showStatus('✗ 未知学科「不存在的学科」：不在 1538 个学科清单内', 'err');
+      return;
+    }
+    if (mode === 'approval') {
+      addUser('复现这篇论文');
+      openApprovalForm(getToolByName('reproduce_paper'), { paper_id: 'arxiv:2301.00001' });
+      return;
+    }
+    if (mode === 'popup') {
+      openToolOverlay();
+      return;
+    }
+    if (mode === 'form') {
+      openToolForm(getToolByName('science_venue_search'));
+      return;
+    }
+    if (mode === 'done') {
+      addUser('对比这两篇的指标');
+      addToolCard({
+        t: 'tool', name: 'compare_metrics',
+        args: { papers: ['arxiv:2301.00001', 'arxiv:2302.00002'], metrics: ['accuracy'] },
+        ok: true,
+        result: '{\n  "compared": 2,\n  "consistent": true,\n  "verdict": "指标口径一致，可直接对比"\n}'
+      });
+      showStatus('✓ 完成 · 128ms', 'ok');
+      return;
+    }
+    if (mode === 'longout') {
+      addUser('列出全部学科');
+      addToolCard({
+        t: 'tool', name: 'list_disciplines', args: {}, ok: true,
+        result: DEMO_LONG_OUTPUT
+      });
+      showStatus('✓ 完成 · 24ms', 'ok');
+      return;
+    }
+  }
+
+  /* ── 键盘 ───────────────────────────────────────── */
+
+  function onOverlayKey(e) {
+    var key = e.key;
+    if (key === 'Escape') { closeOverlays(); e.preventDefault(); return; }
+    if (key === 'ArrowDown' || key === 'j') { moveOverlay(1); e.preventDefault(); return; }
+    if (key === 'ArrowUp' || key === 'k') { moveOverlay(-1); e.preventDefault(); return; }
+    if (key === 'Tab') {
+      var cur = state.overlay.items[state.overlay.index];
+      if (cur) { e.preventDefault(); closeOverlays(); openToolForm(cur); }
+      return;
+    }
+    if (key === 'Enter') { selectOverlayItem(state.overlay.index); e.preventDefault(); return; }
+    if (key.length === 1 && key >= '0' && key <= '9') {
+      var i = key === '0' ? 9 : (key.charCodeAt(0) - 49);
+      if (i >= 0 && i < state.overlay.items.length) { selectOverlayItem(i); e.preventDefault(); }
+    }
+  }
+
+  function onFormKey(e) {
+    if (e.key === 'Escape') { closeOverlays(); e.preventDefault(); return; }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { submitToolForm(); e.preventDefault(); }
+  }
+
+  function onApprovalKey(e) {
+    if (e.key === 'Escape' || e.key === 'n' || e.key === 'N') { approveNo(); e.preventDefault(); return; }
+    if (e.key === 'Enter' || e.key === 'y' || e.key === 'Y') { approveYes(); e.preventDefault(); }
+  }
+
+  function onGlobalKey(e) {
+    if (state.overlay) { onOverlayKey(e); return; }
+    if (state.form) { onFormKey(e); return; }
+    if (state.approval) { onApprovalKey(e); return; }
+    if (e.key === 'Escape' && state.running) {
+      if (state.backend && state.backend.interrupt) state.backend.interrupt();
+      else showStatus('● 演示模式 · 无法中断', 'working');
+    }
+  }
+
+  function onComposerKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      sendComposer();
+      return;
+    }
+    if (e.key === '@') {
+      var v = composer.value;
+      var at = composer.selectionStart;
+      if (at === 0 || /[\s\n]/.test(v.charAt(at - 1))) {
+        e.preventDefault();
+        openToolOverlay();
+      }
+    }
+  }
+
+  function sendComposer() {
+    var text = composer.value.trim();
+    if (!text) return;
+    composer.value = '';
+    flushDelta();
+    addUser(text);
+    if (state.backend && state.backend.sendMessage) {
+      state.backend.sendMessage(text);
+    } else {
+      addAgentId('codex');
+      addAssistant('演示模式：未连接后端，无法发送消息。可用 @ 打开工具弹层直接调用工具。');
+    }
+  }
+
+  /* ── 启动 ───────────────────────────────────────── */
+
+  function wireUi() {
+    var themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+    var newChat = document.getElementById('new-chat');
+    if (newChat) newChat.addEventListener('click', function () {
+      var name = '新对话 ' + new Date().toLocaleTimeString();
+      if (state.backend && state.backend.newSession) state.backend.newSession(name);
+      else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }
+    });
+    var settingsBtn = document.getElementById('settings-btn');
+    if (settingsBtn) settingsBtn.addEventListener('click', function () {
+      addNotice('设置面板将在后续任务实现');
+    });
+    var filter = document.getElementById('tool-filter');
+    if (filter) filter.addEventListener('input', function () { renderToolTree(filter.value); });
+    var ovFilter = document.getElementById('overlay-filter');
+    if (ovFilter) ovFilter.addEventListener('input', function () {
+      if (!state.overlay) return;
+      state.overlay.items = getOverlayItems();
+      state.overlay.index = 0;
+      renderOverlay();
+    });
+    composer.addEventListener('keydown', onComposerKey);
+    document.addEventListener('keydown', onGlobalKey);
+  }
+
+  function connectBridge() {
+    if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) return;
+    try {
+      new QWebChannel(qt.webChannelTransport, function (channel) {
+        var backend = channel.objects.backend;
+        if (!backend) return;
+        state.backend = backend;
+        backend.manifestReady.connect(onManifest);
+        backend.sessionsReady.connect(onSessions);
+        backend.sessionLoaded.connect(onSessionLoaded);
+        backend.appendEvent.connect(onEvent);
+        backend.stateChanged.connect(onStateChanged);
+        backend.bootstrap();
+      });
+    } catch (e) {
+      addError('QWebChannel 连接失败：' + (e && e.message ? e.message : String(e)));
+    }
+  }
+
+  function start() {
+    initTheme();
+    wireUi();
+    enterDemo();
+    if (!state.demo) connectBridge();
+    if (!state.manifest) {
+      var host = document.getElementById('tool-tree');
+      if (host) host.appendChild(el('div', 'tool-tree-empty', 'manifest 加载中…'));
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+
+  /* 供 Playwright / 后续任务做 DOM 断言。 */
+  window.sciforge = {
+    state: state,
+    addUser: addUser,
+    addAssistant: addAssistant,
+    addNotice: addNotice,
+    addError: addError,
+    addToolCard: addToolCard,
+    showStatus: showStatus,
+    hideStatus: hideStatus,
+    openToolOverlay: openToolOverlay,
+    openToolForm: openToolForm,
+    closeOverlays: closeOverlays,
+    onManifest: onManifest,
+    onSessions: onSessions,
+    onEvent: onEvent,
+    getManifest: function () { return state.manifest; },
+    getToolNames: function () {
+      return state.manifest ? state.manifest.tools.map(function (t) { return t.name; }) : [];
+    },
+    runTool: runToolNow,
+    dispatchTool: dispatchTool,
+    renderToolTree: renderToolTree
+  };
+})();

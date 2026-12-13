@@ -12,8 +12,12 @@ dependencies = [
     "PySide6>=6.6",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+reproduce = ["numpy>=1.26", "matplotlib>=3.8", "pymupdf>=1.24"]
+
 [project.scripts]
 sciforge-desktop = "cli.main:main"
 
 [tool.setuptools.packages.find]
-include = ["cli*", "core*", "api*", "sessions*", "agent*", "gui*"]
+include = ["cli*", "core*", "api*", "sessions*", "agent*", "gui*", "sciforge*"]

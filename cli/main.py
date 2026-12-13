@@ -26,6 +26,13 @@ def _cmd_sessions(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gui(args: argparse.Namespace) -> int:
+    """gui 子命令：打开桌面窗口（PySide6 懒加载）。"""
+    from gui.main_window import main as gui_main
+
+    return gui_main()
+
+
 def _cmd_tools(args: argparse.Namespace) -> int:
     """tools 子命令：列出 agent 基础工具。"""
     from agent.tools import TOOL_REGISTRY
@@ -42,10 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
         prog="sciforge-desktop",
         description="sciforge 桌面客户端",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
     sub.add_parser("serve", help="启动本地服务（占位）")
     sub.add_parser("sessions", help="列出本地会话")
     sub.add_parser("tools", help="列出 agent 基础工具")
+    sub.add_parser("gui", help="打开桌面窗口（默认，无参数启动）")
+    parser.set_defaults(command="gui")
     return parser
 
 
@@ -59,6 +68,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _cmd_sessions(args)
     if args.command == "tools":
         return _cmd_tools(args)
+    if args.command == "gui":
+        return _cmd_gui(args)
     parser.print_help()
     return 0
 

@@ -1,0 +1,609 @@
+/* sciforge 桌面端 — 全等宽、无气泡、无圆角卡片阴影堆砌。
+   语义色两主题通用且不漂移；间距靠 1px 边框与空白层级。 */
+
+:root {
+  /* 暗色（默认）：终端深底 */
+  --bg: #0c0f12;
+  --panel: #12161a;
+  --border: #20262c;
+  --fg: #cfd6dd;
+  --dim: #5c6a78;
+  --accent: #4fb8a8; /* 青：用户输入 / 选中 / 活动状态 */
+  --green: #4fb8a8; /* 成功 / 新增 */
+  --red: #e06c75; /* 错误 / 删除 */
+  --magenta: #d8a0df; /* agent 身份（codex 行） */
+
+  --mono: "Cascadia Mono", "Consolas", "ui-monospace", monospace;
+  --sidebar-w: 240px;
+}
+
+[data-theme="light"] {
+  /* 亮色：终端浅底 */
+  --bg: #f5f3ee;
+  --panel: #eae7e0;
+  --border: #c9c4b8;
+  --fg: #1c1f24;
+  --dim: #5c6a78;
+  --accent: #0c6a5e;
+  --green: #0c6a5e;
+  --red: #b3271e;
+  --magenta: #8a4f9e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#app {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── 侧栏 ─────────────────────────────────────────── */
+
+#sidebar {
+  width: var(--sidebar-w);
+  flex: 0 0 var(--sidebar-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+
+#sidebar button {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid transparent;
+  text-align: left;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+#sidebar button:hover,
+#sidebar button:focus-visible {
+  color: var(--accent);
+  border-color: var(--border);
+  outline: none;
+}
+
+.sb-actions {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sb-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sb-section + .sb-section {
+  border-top: 1px solid var(--border);
+}
+
+#sessions-section {
+  flex: 0 0 auto;
+  max-height: 40%;
+}
+
+#tools-section {
+  flex: 1 1 auto;
+}
+
+.sb-section h2 {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--dim);
+  text-transform: none;
+}
+
+.sb-list {
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.sb-item {
+  padding: 2px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.sb-item:hover {
+  color: var(--accent);
+}
+
+.sb-item.active,
+.sb-item.sel {
+  color: var(--accent);
+}
+
+.sb-empty,
+.tool-tree-empty {
+  padding: 2px 8px;
+  color: var(--dim);
+}
+
+.tool-filter,
+.overlay-filter {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 0 8px 4px;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--fg);
+  caret-color: var(--accent);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+}
+
+.tool-filter::placeholder,
+.overlay-filter::placeholder {
+  color: var(--dim);
+}
+
+.tool-group {
+  margin-bottom: 2px;
+}
+
+.tool-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 8px;
+  color: var(--dim);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tool-group-head:hover .tool-group-name {
+  color: var(--accent);
+}
+
+.tool-group-arrow {
+  flex: 0 0 auto;
+  color: var(--dim);
+}
+
+.tool-group-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-group-count {
+  flex: 0 0 auto;
+  color: var(--dim);
+}
+
+.tool-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 8px 1px 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.tool-item:hover,
+.tool-item.sel {
+  color: var(--accent);
+}
+
+.tool-item-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-item-badge {
+  flex: 0 0 auto;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.sb-footer {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── 主区 ─────────────────────────────────────────── */
+
+#main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+#titlebar {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#titlebar .product {
+  font-weight: bold;
+}
+
+#titlebar .sep {
+  color: var(--dim);
+  padding: 0 6px;
+}
+
+/* 对话流：单列全宽 · 全等宽 · 无气泡无阴影 */
+.chat-flow {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px;
+  min-height: 0;
+}
+
+.chat-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0 0 4px;
+}
+
+.chat-line.user {
+  color: var(--accent);
+}
+
+.chat-line.user::before {
+  content: "user  ";
+}
+
+.chat-line.agent-id {
+  color: var(--magenta);
+  font-weight: bold;
+}
+
+.chat-line.agent-id::after {
+  content: " ──────────────────────";
+}
+
+.chat-line.thinking {
+  color: var(--dim);
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+
+.chat-line.assistant {
+  color: var(--fg);
+}
+
+.chat-line.notice {
+  color: var(--dim);
+}
+
+.chat-line.error {
+  color: var(--red);
+}
+
+/* 工具卡片：树形字符 + 名称青 + 状态符；输出默认折叠、点击展开。 */
+.tool-card {
+  margin: 0 0 4px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border);
+}
+
+.tool-card .tool-head {
+  color: var(--fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-card .tool-tree {
+  color: var(--dim);
+}
+
+.tool-card .tool-name {
+  color: var(--accent);
+}
+
+.tool-card .tool-status-text {
+  color: var(--dim);
+}
+
+.tool-card .tool-running {
+  color: var(--accent);
+}
+
+.tool-card .tool-ok {
+  color: var(--green);
+}
+
+.tool-card .tool-err {
+  color: var(--red);
+}
+
+.tool-card .tool-args {
+  color: var(--dim);
+  padding-left: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-card .tool-output {
+  color: var(--fg);
+  padding-left: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* >4 行默认折叠，只露一行；点击卡片切换。 */
+.tool-card.folded .tool-output {
+  max-height: 1.5em;
+  overflow: hidden;
+}
+
+.tool-card .tool-output-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tool-card .tool-folded-note {
+  color: var(--dim);
+}
+
+.tool-actions {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 0 12px;
+}
+
+.tool-action {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--dim);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.tool-action:hover {
+  color: var(--accent);
+}
+
+/* ── 底部：状态行 / composer / 键位提示 ────────────── */
+
+#bottom {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+}
+
+.statusbar {
+  padding: 4px 12px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--border);
+}
+
+.statusbar .status-text.working {
+  color: var(--accent);
+}
+
+.statusbar .status-text.ok {
+  color: var(--green);
+}
+
+.statusbar .status-text.err {
+  color: var(--red);
+}
+
+.statusbar[hidden] {
+  display: none;
+}
+
+.hidden,
+[hidden] {
+  display: none !important;
+}
+
+#composer-slot {
+  padding: 8px 12px 0;
+}
+
+#composer {
+  display: block;
+  width: 100%;
+  min-height: 3em;
+  resize: vertical;
+  background: transparent;
+  color: var(--fg);
+  caret-color: var(--accent);
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  padding: 0;
+}
+
+#composer::placeholder {
+  color: var(--dim);
+}
+
+.hint {
+  padding: 6px 12px 8px;
+  color: var(--dim);
+}
+
+.hint b {
+  color: var(--fg);
+  font-weight: bold;
+}
+
+/* ── 底部弹层（替换 composer，禁中央模态框）────────── */
+
+#composer-slot .overlay,
+#composer-slot .tool-form,
+#composer-slot .approval-form {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 6px 8px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.overlay-list {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.overlay-empty {
+  padding: 1px 0;
+  color: var(--dim);
+}
+
+.overlay-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.overlay-item:hover,
+.overlay-item.sel {
+  color: var(--accent);
+}
+
+.overlay-item.sel .overlay-key {
+  color: var(--fg);
+}
+
+.overlay-key {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.overlay-name {
+  flex: 1 1 auto;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overlay-hint {
+  padding-top: 4px;
+  color: var(--dim);
+  border-top: 1px solid var(--border);
+}
+
+/* ── schema 表单 / 审批表单（同样原位替换 composer）──── */
+
+.tool-form-title,
+.approval-title {
+  padding-bottom: 4px;
+  color: var(--fg);
+}
+
+.tool-form-name {
+  color: var(--accent);
+}
+
+.form-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 1px 0;
+}
+
+.form-label {
+  flex: 0 0 30%;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.form-input,
+.form-textarea,
+.form-json {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--fg);
+  caret-color: var(--accent);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  resize: vertical;
+}
+
+.form-checkbox {
+  flex: 0 0 auto;
+  accent-color: var(--accent);
+}
+
+.form-hint,
+.form-desc {
+  color: var(--dim);
+  padding-left: 30%;
+}
+
+.form-error {
+  color: var(--red);
+  padding-top: 2px;
+}
+
+.tool-form-actions,
+.approval-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.form-run,
+.form-cancel {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--border);
+  padding: 1px 10px;
+  cursor: pointer;
+}
+
+.form-run:hover,
+.form-cancel:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.approval-summary {
+  color: var(--dim);
+  padding-bottom: 4px;
+}

@@ -52,6 +52,7 @@ GROUPS = [
     ("证据权重与源约束", ("evidence_grade", "grounded_compose")),
     ("监测与分流", ("retraction_watch", "citation_context", "evidence_alert",
                    "discovery_curve", "credibility_score")),
+    ("形式化验证", ("lean_",)),
 ]
 
 # needs_approval 工具集（Task 2 步骤 3：--write 后按 summary 关键词人工过目写死）
@@ -61,7 +62,7 @@ GROUPS = [
 # batch_ref_export 文本转 BibTeX、screening_audit 返回 dict 不落盘。
 APPROVAL_TOOLS: frozenset[str] = frozenset({
     "reproduce_paper", "export_document", "package_submission",
-    "download_paper_pdf",
+    "download_paper_pdf", "lean_check",
 })
 
 APPROVAL_HINTS = ("写入", "导出", "打包", "运行", "执行", "下载", "提交", "删除")

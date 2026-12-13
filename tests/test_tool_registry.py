@@ -21,8 +21,8 @@ from gui import tool_registry as reg  # noqa: E402
 
 def test_load_manifest_default():
     doc = reg.load_manifest()
-    assert doc["count"] == 75
-    assert len(doc["tools"]) == 75
+    assert doc["count"] == 78
+    assert len(doc["tools"]) == 78
     for t in doc["tools"]:
         assert set(t) >= {"name", "group", "summary", "params",
                           "needs_approval", "source_commit"}

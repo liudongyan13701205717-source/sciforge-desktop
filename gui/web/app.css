@@ -657,3 +657,6 @@ body {
 .tool-item-badge.ok { color: var(--green); }
 .tool-item-badge.warn { color: var(--red); }
 #lit-add-row { align-items: center; }
+
+/* T18-2 审稿流 */
+.review-result { background: var(--panel); border: 1px solid var(--border); padding: 6px 8px; overflow-x: auto; max-height: 200px; }

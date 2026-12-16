@@ -235,9 +235,12 @@
     sessions: [],           // 会话列表（onSessions 回填）
     usage: null,            // {input, output} 最近 usage
     helpOpen: false,        // 帮助弹层开着
+    reviewOpen: false,      // 审稿面板开着
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
     paper: null,            // 论文工作台当前学科
+    reviewQueue: [],        // 审稿流待跑工具队列
+    reviewText: '',         // 审稿原文
     litCards: [],           // 文献卡片（localStorage）
     currentProject: null,   // 当前课题 id
     recent: [],             // 最近使用工具名（上限 8）
@@ -1121,6 +1124,92 @@
     }
   }
 
+  /* ── 导师模式审稿流（T18-2）：claim_strength + detect_style 双视角 ── */
+
+  function openReviewPanel() {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('review-panel');
+    form.hidden = false;
+    var body = document.getElementById('review-body');
+    clear(body);
+    var row = el('div', 'form-row');
+    row.appendChild(el('label', 'form-label', '待审段落'));
+    var ta = document.createElement('textarea');
+    ta.id = 'review-text';
+    ta.className = 'form-textarea';
+    ta.rows = 6;
+    ta.placeholder = '粘贴论文段落…';
+    row.appendChild(ta);
+    body.appendChild(row);
+    var results = el('div', 'paper-sections');
+    results.id = 'review-results';
+    body.appendChild(results);
+    var feedback = document.getElementById('review-feedback');
+    clear(feedback);
+    var actions = document.getElementById('review-actions');
+    clear(actions);
+    var goBtn = el('button', 'form-run', '双视角审稿');
+    goBtn.type = 'button';
+    goBtn.addEventListener('click', runReviewFlow);
+    var cancelBtn = el('button', 'form-cancel', 'Esc 取消');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(goBtn);
+    actions.appendChild(cancelBtn);
+    state.reviewOpen = true;
+    ta.focus();
+  }
+
+  function runReviewFlow() {
+    var text = (document.getElementById('review-text') || {}).value || '';
+    if (!text.trim()) { showStatus('● 粘贴待审段落后再分析', 'working'); return; }
+    state.reviewText = text;
+    state.reviewQueue = ['claim_strength', 'detect_style'];
+    var results = document.getElementById('review-results');
+    clear(results);
+    results.appendChild(el('div', 'tool-tree-empty', '分析中…'));
+    nextReviewTool();
+  }
+
+  function nextReviewTool() {
+    var name = state.reviewQueue.shift();
+    if (!name) return;
+    recordRecent(name);
+    if (state.backend && state.backend.runTool) {
+      state.reviewPendingTool = name;
+      state.backend.runTool(name, JSON.stringify({ text: state.reviewText }));
+    } else {
+      /* 演示模式：假结构化结果 */
+      var demo = name === 'claim_strength'
+        ? { claims: 2, strong: 1, weak: 1, note: '演示：主张强度中等，1 条主张缺数据支撑。' }
+        : { style: '学术', confidence: 0.72, note: '演示：文体学术但偶有口语化表达。' };
+      renderReviewResult(name, demo);
+      nextReviewTool();
+    }
+  }
+
+  function renderReviewResult(name, result) {
+    var results = document.getElementById('review-results');
+    if (!results) return;
+    var block = el('div', 'form-row');
+    block.appendChild(el('label', 'form-label', name === 'claim_strength' ? '主张强度' : '文体检测'));
+    var pre = el('pre', 'review-result');
+    pre.textContent = JSON.stringify(result, null, 2);
+    block.appendChild(pre);
+    results.appendChild(block);
+  }
+
+  /* tool_card 事件里接管审稿队列工具的结果 */
+  function handleToolCardForReview(ev) {
+    if (!state.reviewPendingTool || ev.kind !== 'tool_card') return;
+    if (ev.name !== state.reviewPendingTool) return;
+    state.reviewPendingTool = null;
+    var result = ev.ok ? ev.result : { error: ev.error || '失败' };
+    renderReviewResult(ev.name, result);
+    nextReviewTool();
+  }
+
   /* ── 论文工作台（T17-1）── */
 
   function openPaperPanelView(ev) {
@@ -1202,7 +1291,7 @@
       '⏎ 发送 · Shift+⏎ 换行',
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
-      '/ 命令（/theme /settings /tools /resume /new）',
+      '/ 命令（/theme /settings /tools /resume /new /paper /review）',
       '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
@@ -1217,7 +1306,8 @@
     state.approval = null;
     state.sessionOverlay = null;
     state.helpOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel'].forEach(function (id) {
+    state.reviewOpen = false;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -1338,6 +1428,7 @@
         state.currentCard = addToolCard(ev);
         state.running = true;
         handleToolCardForLit(ev);
+        handleToolCardForReview(ev);
         break;
       case 'approval':
         openApprovalForm({ name: ev.name || '', needs_approval: true }, {}, ev.call_id || '');
@@ -1617,7 +1708,7 @@
       openHelpOverlay();
       return;
     }
-    if (e.key === 'Escape' && state.helpOpen) {
+    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen)) {
       closeOverlays();
       return;
     }
@@ -1669,6 +1760,7 @@
     if (cmd === 'settings') { openSettingsForm(); return; }
     if (cmd === 'tools') { openToolOverlay(); return; }
     if (cmd === 'resume') { openSessionOverlay(); return; }
+    if (cmd === 'review') { openReviewPanel(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();
       if (!disc) { addNotice('/paper 需要学科名，如 /paper mathematics'); return; }

@@ -92,7 +92,7 @@ def test_module_alias_keeps_file_and_name():
     assert alias is mod
     assert mod.__name__ == "core.write.doc"
     assert mod.__package__ == "core.write"
-    assert mod.__file__.endswith("core\\write\\doc.py")
+    assert Path(mod.__file__).parts[-3:] == ("core", "write", "doc.py")
 
 
 def test_anchor_flatten_mapping():

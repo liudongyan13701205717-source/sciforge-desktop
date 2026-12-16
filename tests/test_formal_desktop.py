@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 _REPO = Path(__file__).resolve().parent.parent
 _MANIFEST = json.loads((_REPO / "gui" / "web" / "tools_manifest.json").read_text(encoding="utf-8"))
 
@@ -14,7 +16,9 @@ def test_core_formal_projected():
     """core/formal 已投影且与源仓逐字节一致。"""
     src = _REPO.parent / "sciforge" / "sciforge" / "formal" / "lean.py"
     dst = _REPO / "core" / "formal" / "lean.py"
-    assert dst.is_file() and src.is_file()
+    assert dst.is_file()
+    if not src.is_file():
+        pytest.skip("CI/单仓环境下源仓不在兄弟目录，跳过字节比对")
     def sha(p):
         return hashlib.sha256(p.read_bytes()).hexdigest()
     assert sha(dst) == sha(src)

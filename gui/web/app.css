@@ -648,3 +648,7 @@ body {
 }
 .tool-item .tool-pin.pinned { color: var(--accent); }
 #ctx-ring { width: 12px; height: 12px; vertical-align: -2px; }
+
+/* T17-1 论文工作台 */
+.paper-sections { display: flex; flex-direction: column; gap: 2px; }
+.paper-section { padding: 3px 8px; border-left: 2px solid var(--accent); color: var(--fg); }

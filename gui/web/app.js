@@ -237,6 +237,7 @@
     helpOpen: false,        // 帮助弹层开着
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
+    paper: null,            // 论文工作台当前学科
     currentProject: null,   // 当前课题 id
     recent: [],             // 最近使用工具名（上限 8）
     settingsOpen: false,    // 设置面板开着
@@ -1025,6 +1026,76 @@
     }
   }
 
+  /* ── 论文工作台（T17-1）── */
+
+  function openPaperPanelView(ev) {
+    closeOverlays();
+    composer.hidden = true;
+    var d = ev.discipline || {};
+    state.paper = d;
+    var form = document.getElementById('paper-panel');
+    form.hidden = false;
+    var title = document.getElementById('paper-title');
+    clear(title);
+    title.appendChild(el('span', 'tool-form-name', '论文工作台 · ' + (d.name || '')));
+    if (d.formal_lean) title.appendChild(el('span', 'tool-item-badge', '可形式化'));
+    var body = document.getElementById('paper-body');
+    clear(body);
+    var types = Object.keys(d.paper_types || {});
+    var row = el('div', 'form-row');
+    row.appendChild(el('label', 'form-label', '体裁'));
+    var sel = document.createElement('select');
+    sel.className = 'form-input';
+    sel.id = 'paper-genre';
+    types.forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t; o.textContent = t;
+      sel.appendChild(o);
+    });
+    row.appendChild(sel);
+    body.appendChild(row);
+    var secRow = el('div', 'form-row');
+    secRow.appendChild(el('label', 'form-label', '章节结构'));
+    var secList = el('div', 'paper-sections');
+    secList.id = 'paper-sections';
+    secRow.appendChild(secList);
+    body.appendChild(secRow);
+    var venueRow = el('div', 'form-row');
+    venueRow.appendChild(el('label', 'form-label', '代表期刊'));
+    venueRow.appendChild(el('div', 'form-desc', (d.key_venues || []).join(' · ') || '—'));
+    body.appendChild(venueRow);
+    function showSections() {
+      clear(secList);
+      var genre = sel.value;
+      (d.paper_types[genre] || []).forEach(function (sec, i) {
+        secList.appendChild(el('div', 'paper-section', (i + 1) + '. ' + sec));
+      });
+      if (!(d.paper_types[genre] || []).length) {
+        secList.appendChild(el('div', 'tool-tree-empty', '该体裁无章节定义'));
+      }
+    }
+    sel.addEventListener('change', showSections);
+    showSections();
+    var feedback = document.getElementById('paper-feedback');
+    clear(feedback);
+    var actions = document.getElementById('paper-actions');
+    clear(actions);
+    var runBtn = el('button', 'form-run', '生成章节骨架');
+    runBtn.type = 'button';
+    runBtn.addEventListener('click', function () {
+      var genre = document.getElementById('paper-genre').value;
+      var sections = (d.paper_types[genre] || []).join(', ');
+      openToolForm(getToolByName('write_section') || { name: 'write_section', params: [], summary: '' });
+      var sectionInput = document.getElementById('param-section');
+      if (sectionInput) sectionInput.value = sections;
+    });
+    var cancelBtn = el('button', 'form-cancel', 'Esc 取消');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(runBtn);
+    actions.appendChild(cancelBtn);
+  }
+
   function openHelpOverlay() {
     closeOverlays();
     composer.hidden = true;
@@ -1051,7 +1122,7 @@
     state.approval = null;
     state.sessionOverlay = null;
     state.helpOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay'].forEach(function (id) {
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -1174,6 +1245,9 @@
         break;
       case 'approval':
         openApprovalForm({ name: ev.name || '', needs_approval: true }, {}, ev.call_id || '');
+        break;
+      case 'paper_panel':
+        openPaperPanelView(ev);
         break;
       case 'usage':
         state.usage = { input: ev.input || 0, output: ev.output || 0 };
@@ -1499,6 +1573,13 @@
     if (cmd === 'settings') { openSettingsForm(); return; }
     if (cmd === 'tools') { openToolOverlay(); return; }
     if (cmd === 'resume') { openSessionOverlay(); return; }
+    if (cmd.indexOf('paper') === 0) {
+      var disc = cmd.slice(5).trim();
+      if (!disc) { addNotice('/paper 需要学科名，如 /paper mathematics'); return; }
+      if (state.backend && state.backend.openPaperPanel) state.backend.openPaperPanel(disc);
+      else addNotice('演示模式 · 无法打开论文工作台');
+      return;
+    }
     if (cmd === 'new') {
       if (state.backend && state.backend.newSession) state.backend.newSession('新对话');
       else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }

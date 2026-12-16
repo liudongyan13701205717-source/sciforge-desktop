@@ -310,6 +310,27 @@ def _create_backend_class() -> type:
             path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
             self.emit_event({"kind": "notice", "text": "✓ 设置已保存"})
 
+        # ---- 论文工作台（T17-1）----
+
+        @Slot(str)
+        def openPaperPanel(self, discipline: str) -> None:
+            """学科 → 论文工作台数据（体裁→章节、顶刊、formal_lean）。"""
+            res = tool_registry.dispatch("get_discipline", {"name": discipline})
+            if not res.get("ok"):
+                self.emit_event({"kind": "error",
+                                 "text": _first_line(res.get("error", "学科查询失败"))})
+                return
+            d = res.get("result") or {}
+            self.emit_event({
+                "kind": "paper_panel",
+                "discipline": {
+                    "name": d.get("name", discipline),
+                    "paper_types": d.get("paper_types", {}),
+                    "key_venues": d.get("key_venues", []),
+                    "formal_lean": bool(d.get("formal_lean")),
+                },
+            })
+
         # ---- 课题工作区（T16-3）----
 
         def _emit_project(self, pid: str) -> None:

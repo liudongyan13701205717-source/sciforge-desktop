@@ -30,7 +30,7 @@ MIN_RATIOS = {
 }
 BACKGROUNDS = ("bg", "panel")
 
-_TOKEN_RE = re.compile(r"--([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;")
+_TOKEN_RE = re.compile(r"--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;")
 _ROOT_RE = re.compile(r":root\s*\{(.*?)\}", re.DOTALL)
 _LIGHT_RE = re.compile(r'\[data-theme="light"\]\s*\{(.*?)\}', re.DOTALL)
 
@@ -90,6 +90,17 @@ def test_semantic_contrast(themes, theme, name, bg):
         f"{theme}: {name}({themes[theme][name]}) 对 {bg}"
         f"({themes[theme][bg]}) 对比度 {ratio:.2f} < {MIN_RATIOS[name]}"
     )
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize("g", [f"g{i}" for i in range(1, 9)])
+@pytest.mark.parametrize("bg", BACKGROUNDS)
+def test_group_palette_contrast(themes, theme, g, bg):
+    """T16-4 分组色板：每组色对 panel/bg 至少 3.0（色点是装饰+辨识，dim 级即可）。"""
+    tokens = themes[theme]
+    assert g in tokens, f"{theme} 缺少 {g}"
+    ratio = _contrast(tokens[g], tokens[bg])
+    assert ratio >= 3.0, f"{theme}: {g}({tokens[g]}) 对 {bg} {ratio:.2f} < 3.0"
 
 
 def test_dark_and_light_differ(themes):

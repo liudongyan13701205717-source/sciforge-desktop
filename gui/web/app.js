@@ -560,6 +560,9 @@
       var head = el('div', 'tool-group-head');
       var arrow = el('span', 'tool-group-arrow', state.collapsedGroups[g] ? '▸' : '▾');
       var label = el('span', 'tool-group-name', g);
+      var hash = 0;
+      for (var ci = 0; ci < g.length; ci++) hash = (hash * 31 + g.charCodeAt(ci)) >>> 0;
+      group.style.setProperty('--dot', 'var(--g' + (hash % 8 + 1) + ')');
       var count = el('span', 'tool-group-count', String(items.length));
       head.appendChild(arrow);
       head.appendChild(label);
@@ -996,11 +999,30 @@
   }
 
   function updateCtxStatus() {
+    var pct = ctxPct();
+    if (pct === null) return;
+    showStatus('● ctx ' + pct + '%', pct > 80 ? 'err' : 'working');
+  }
+
+  function ctxPct() {
     var u = state.usage;
-    if (!u) return;
+    if (!u) return null;
     var tokens = (u.input || 0) + (u.output || 0);
-    var pct = Math.min(Math.round(tokens * 100 / (128 * 1024)), 100);
-    showStatus('● ctx ' + pct + '%', 'working');
+    return Math.min(Math.round(tokens * 100 / (128 * 1024)), 100);
+  }
+
+  function updateCtxRing() {
+    var pct = ctxPct();
+    if (pct === null) return;
+    var ring = document.getElementById('ctx-ring');
+    if (!ring) return;
+    ring.hidden = false;
+    var arc = document.getElementById('ctx-arc');
+    if (arc) {
+      var len = 2 * Math.PI * 6;
+      arc.setAttribute('stroke-dashoffset', String(len * (1 - pct / 100)));
+      arc.setAttribute('stroke', pct > 80 ? 'var(--red)' : 'var(--accent)');
+    }
   }
 
   function openHelpOverlay() {
@@ -1155,6 +1177,7 @@
       case 'usage':
         state.usage = { input: ev.input || 0, output: ev.output || 0 };
         updateCtxStatus();
+        updateCtxRing();
         break;
       case 'notice':
         addNotice(ev.text || '');

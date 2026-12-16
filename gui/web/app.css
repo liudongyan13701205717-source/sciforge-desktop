@@ -15,6 +15,15 @@
 
   --mono: "Cascadia Mono", "Consolas", "ui-monospace", monospace;
   --sidebar-w: 240px;
+  /* 分组色板（T16-4）：group-hash 取色，亮于面板背景 */
+  --g1: #6fa8dc;
+  --g2: #93c47d;
+  --g3: #e0a96d;
+  --g4: #b39ddb;
+  --g5: #76c7c0;
+  --g6: #d5a6bd;
+  --g7: #a2c4c9;
+  --g8: #c9a66b;
 }
 
 [data-theme="light"] {
@@ -28,6 +37,14 @@
   --green: #0c6a5e;
   --red: #b3271e;
   --magenta: #8a4f9e;
+  --g1: #2a5f9e;
+  --g2: #3f7a33;
+  --g3: #9a5f1d;
+  --g4: #5f3f9e;
+  --g5: #1f7a72;
+  --g6: #8a3f66;
+  --g7: #3f6f7a;
+  --g8: #7a5a1f;
 }
 
 * {
@@ -620,3 +637,14 @@ body {
 .tool-item .tool-pin { margin-left: auto; opacity: .45; cursor: pointer; }
 .tool-item .tool-pin:hover { opacity: 1; }
 .tool-item .tool-pin.pinned { opacity: 1; color: var(--accent, #5af); }
+
+/* T16-4 视觉精修 */
+.sb-section h2 { display: flex; align-items: center; gap: 6px; }
+.sb-section h2 svg { width: 13px; height: 13px; flex: none; opacity: .75; }
+.tool-group-name::before {
+  content: ""; display: inline-block; width: 7px; height: 7px;
+  border-radius: 50%; margin-right: 5px; vertical-align: 1px;
+  background: var(--dot, var(--dim));
+}
+.tool-item .tool-pin.pinned { color: var(--accent); }
+#ctx-ring { width: 12px; height: 12px; vertical-align: -2px; }

@@ -12,15 +12,15 @@
   <aside id="sidebar">
     <div class="sb-actions"><button id="new-chat">+ 新对话</button></div>
     <section class="sb-section" id="sessions-section">
-      <h2>会话</h2>
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3V3z"/></svg>会话</h2>
       <div id="sessions" class="sb-list"></div>
     </section>
     <section class="sb-section" id="projects-section">
-      <h2>课题</h2>
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M5 6h6M5 9h4"/></svg>课题</h2>
       <div id="projects" class="sb-list"></div>
     </section>
     <section class="sb-section" id="tools-section">
-      <h2>工具库</h2>
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 2l5 5-7 7H2v-5z"/><path d="M7 4l5 5"/></svg>工具库</h2>
       <input id="tool-filter" class="tool-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
       <div id="recent-list" class="sb-list"></div>
       <div id="tool-tree" class="sb-list"></div>
@@ -34,6 +34,7 @@
     <div id="chat" class="chat-flow"></div>
     <div id="bottom">
       <div id="statusbar" class="statusbar" hidden></div>
+      <svg id="ctx-ring" viewBox="0 0 16 16" hidden><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" stroke-width="2"/><circle id="ctx-arc" cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="37.7" stroke-dashoffset="37.7" transform="rotate(-90 8 8)"/></svg>
       <div id="composer-slot">
         <textarea id="composer" rows="3" spellcheck="false" autocomplete="off"></textarea>
         <div id="tool-overlay" class="overlay" hidden>

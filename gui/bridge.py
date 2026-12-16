@@ -299,6 +299,51 @@ def _create_backend_class() -> type:
                 self.emit_event({"kind": "error", "text": payload.get("message", "未知错误")})
                 self._set_busy(False)
 
+        @Slot(str, result=str)
+        def exportProject(self, pid: str) -> str:
+            """课题导出：元数据封面 + 绑定会话全部分段 → ~/Downloads。"""
+            doc = project_store.get_project(pid)
+            if doc is None:
+                return "ERR: 未找到课题"
+            lines = [f"# 课题 · {doc.get('name', '')}", ""]
+            if doc.get("topic"):
+                lines.append(f"> {doc['topic']}")
+                lines.append("")
+            lines.append(f"- 状态：{doc.get('status', '')}")
+            lines.append(f"- 创建：{doc.get('created_at', '')}")
+            lines.append("")
+            for sid in doc.get("data", {}).get("session_ids", []):
+                sess = session_store.load_session(sid)
+                if sess is None:
+                    continue
+                lines.append(f"## 会话 · {sess.get('name', sid)}")
+                lines.append("")
+                for m in sess.get("data", {}).get("messages", []):
+                    if m.get("t") == "user":
+                        lines.append(f"**用户**：{m.get('text', '')}")
+                    elif m.get("t") == "assistant":
+                        lines.append(f"**助手**：{m.get('text', '')}")
+                    elif m.get("t") == "tool":
+                        ok = "✓" if m.get("ok") else "✗"
+                        lines.append(f"**工具 {m.get('name', '')} {ok}**")
+                        lines.append("```json")
+                        body = json.dumps({"args": m.get("args"), "result": m.get("result")},
+                                          ensure_ascii=False, default=str)
+                        bl = body.splitlines()
+                        if len(bl) > 400:
+                            bl = bl[:400] + [f"…（另有 {len(bl) - 400} 行已截断）"]
+                        lines.extend(bl)
+                        lines.append("```")
+                    lines.append("")
+            out_dir = Path.home() / "Downloads"
+            try:
+                out_dir.mkdir(parents=True, exist_ok=True)
+                out = out_dir / f"sciforge-project-{pid}.md"
+                out.write_text("\n".join(lines), encoding="utf-8")
+                return str(out)
+            except OSError as e:
+                return f"ERR: {e}"
+
         @Slot(str, bool)
         def approve(self, call_id: str, ok: bool) -> None:
             """审批裁决回填（y/n → ApprovalGate）。"""

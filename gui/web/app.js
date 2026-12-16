@@ -1632,6 +1632,17 @@
       if (out && out.indexOf('ERR:') === 0) showStatus('✗ ' + out.slice(4), 'err');
       else showStatus('✓ 已导出 · ' + out, 'ok');
     });
+    var exportProjBtn = document.getElementById('export-project-btn');
+    if (exportProjBtn) exportProjBtn.addEventListener('click', function () {
+      var pid = state.currentProject;
+      if (!pid || !state.backend || !state.backend.exportProject) {
+        showStatus('● 演示模式 · 无课题可导出', 'working');
+        return;
+      }
+      var out = state.backend.exportProject(pid);
+      if (out && out.indexOf('ERR:') === 0) showStatus('✗ ' + out.slice(4), 'err');
+      else showStatus('✓ 课题已导出 · ' + out, 'ok');
+    });
     var filter = document.getElementById('tool-filter');
     if (filter) filter.addEventListener('input', function () { renderToolTree(filter.value); });
     var ovFilter = document.getElementById('overlay-filter');

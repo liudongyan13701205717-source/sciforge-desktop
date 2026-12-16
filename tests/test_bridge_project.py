@@ -150,3 +150,33 @@ def test_no_project_no_autobind(app, backend, rec):
     _pump(app, backend)
     assert rec.of_kind("user") and session_store.list_sessions()
     assert project_store.list_projects() == []
+
+
+def test_export_project_merges_sessions(app, backend, rec, tmp_path, monkeypatch):
+    """T17-3：课题导出 = 元数据封面 + 全部绑定会话分段。"""
+    monkeypatch.setattr(Path, "home", lambda: tmp_path, raising=True)
+    backend.newProject("导出课题", "topic-x")
+    _pump(app, backend)
+    pid = rec.loaded[-1]["project_id"]
+    backend.sendMessage("课题内消息一")
+    _pump(app, backend)
+    # 第二个会话也绑进课题
+    backend.newSession("第二会话")
+    _pump(app, backend)
+    backend.sendMessage("课题内消息二")
+    _pump(app, backend)
+
+    out = backend.exportProject(pid)
+    assert not out.startswith("ERR"), out
+    exported = Path(out)
+    assert exported.is_file()
+    text = exported.read_text(encoding="utf-8")
+    assert "导出课题" in text and "topic-x" in text
+    assert "课题内消息一" in text
+    assert "课题内消息二" in text
+    assert "第二会话" in text
+
+
+def test_export_project_unknown(app, backend, rec):
+    out = backend.exportProject("f" * 32)
+    assert out.startswith("ERR")

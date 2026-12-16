@@ -175,3 +175,17 @@ def test_error_event_maps_to_error_kind(app, backend, rec, monkeypatch):
     _pump(app, backend)
     errs = rec.of_kind("error")
     assert errs and "连接失败" in errs[0]["text"]
+
+
+def test_export_session_writes_markdown(app, backend, rec, tmp_path, monkeypatch):
+    monkeypatch.setattr(bridge, "_config_path", lambda: tmp_path / "config.json")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path, raising=True)
+    backend.sendMessage("导出这条")
+    _pump(app, backend)
+    sid = session_store.list_sessions()[0]["session_id"]
+    out = backend.exportSession(sid)
+    assert not out.startswith("ERR"), out
+    exported = Path(out)
+    assert exported.is_file()
+    text = exported.read_text(encoding="utf-8")
+    assert "## 用户" in text and "导出这条" in text

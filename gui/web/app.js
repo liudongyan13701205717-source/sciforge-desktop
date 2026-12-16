@@ -1530,6 +1530,17 @@
     });
     var settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) settingsBtn.addEventListener('click', openSettingsForm);
+    var exportBtn = document.getElementById('export-btn');
+    if (exportBtn) exportBtn.addEventListener('click', function () {
+      var sid = state.currentSession;
+      if (!sid || !state.backend || !state.backend.exportSession) {
+        showStatus('● 演示模式 · 无会话可导出', 'working');
+        return;
+      }
+      var out = state.backend.exportSession(sid);
+      if (out && out.indexOf('ERR:') === 0) showStatus('✗ ' + out.slice(4), 'err');
+      else showStatus('✓ 已导出 · ' + out, 'ok');
+    });
     var filter = document.getElementById('tool-filter');
     if (filter) filter.addEventListener('input', function () { renderToolTree(filter.value); });
     var ovFilter = document.getElementById('overlay-filter');

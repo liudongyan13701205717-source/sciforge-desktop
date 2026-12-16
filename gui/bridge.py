@@ -361,6 +361,48 @@ def _create_backend_class() -> type:
             except (FileNotFoundError, ValueError) as e:
                 self.emit_event({"kind": "error", "text": str(e)})
 
+        @Slot(str, result=str)
+        def exportSession(self, session_id: str) -> str:
+            """会话导出 Markdown（用户/助手/工具卡参数+结果截 400 行）。
+
+            落盘 ~/Downloads/sciforge-export-<session_id>.md，返回文件路径；
+            失败返回 "ERR: <原因>"。
+            """
+            try:
+                doc = session_store.load_session(session_id)
+            except ValueError:
+                doc = None
+            if doc is None:
+                return "ERR: 未找到会话"
+            lines = [f"# 会话导出 · {doc.get('name', '')}", ""]
+            for m in doc.get("data", {}).get("messages", []):
+                ts = m.get("ts", "")
+                if m.get("t") == "user":
+                    lines.append(f"## 用户 · {ts}")
+                    lines.append(m.get("text", ""))
+                elif m.get("t") == "assistant":
+                    lines.append(f"## 助手 · {ts}")
+                    lines.append(m.get("text", ""))
+                elif m.get("t") == "tool":
+                    lines.append(f"### 工具 {m.get('name', '')} · {'✓' if m.get('ok') else '✗'} · {ts}")
+                    lines.append("```json")
+                    body = json.dumps({"args": m.get("args"), "result": m.get("result")},
+                                      ensure_ascii=False, default=str)
+                    body_lines = body.splitlines()
+                    if len(body_lines) > 400:
+                        body_lines = body_lines[:400] + ["…（另有 %d 行已截断）" % (len(body_lines) - 400)]
+                    lines.extend(body_lines)
+                    lines.append("```")
+                lines.append("")
+            out_dir = Path.home() / "Downloads"
+            try:
+                out_dir.mkdir(parents=True, exist_ok=True)
+                out = out_dir / f"sciforge-export-{session_id}.md"
+                out.write_text("\n".join(lines), encoding="utf-8")
+                return str(out)
+            except OSError as e:
+                return f"ERR: {e}"
+
         @Slot(result=str)
         def getSettings(self) -> str:
             try:

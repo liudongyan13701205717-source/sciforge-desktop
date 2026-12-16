@@ -235,10 +235,69 @@
     sessions: [],           // 会话列表（onSessions 回填）
     usage: null,            // {input, output} 最近 usage
     helpOpen: false,        // 帮助弹层开着
+    pinned: [],             // 收藏工具名（localStorage）
+    recent: [],             // 最近使用工具名（上限 8）
     settingsOpen: false,    // 设置面板开着
     currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
     collapsedGroups: {}     // 侧栏分组收起态
   };
+
+  /* ── 收藏与最近使用（T16-2；localStorage 不可用降级内存） ── */
+
+  function _lsGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function _lsSet(key, val) {
+    try { window.localStorage.setItem(key, val); } catch (e) { /* 内存即可 */ }
+  }
+
+  function loadUiPrefs() {
+    try {
+      var pinned = JSON.parse(_lsGet('sciforge.pinned') || '[]');
+      if (Array.isArray(pinned)) state.pinned = pinned;
+      var recent = JSON.parse(_lsGet('sciforge.recent') || '[]');
+      if (Array.isArray(recent)) state.recent = recent;
+    } catch (e) { /* 损坏数据当空处理 */ }
+  }
+
+  function togglePin(name) {
+    var i = state.pinned.indexOf(name);
+    if (i >= 0) state.pinned.splice(i, 1);
+    else state.pinned.push(name);
+    _lsSet('sciforge.pinned', JSON.stringify(state.pinned));
+    renderToolTree(document.getElementById('tool-filter').value);
+  }
+
+  function recordRecent(name) {
+    var i = state.recent.indexOf(name);
+    if (i >= 0) state.recent.splice(i, 1);
+    state.recent.unshift(name);
+    if (state.recent.length > 8) state.recent.length = 8;
+    _lsSet('sciforge.recent', JSON.stringify(state.recent));
+    renderRecent();
+  }
+
+  function renderRecent() {
+    var host = document.getElementById('recent-list');
+    if (!host) return;
+    clear(host);
+    if (!state.recent.length) {
+      host.appendChild(el('div', 'tool-tree-empty', '暂无最近使用'));
+      return;
+    }
+    state.recent.forEach(function (name) {
+      var tool = getToolByName(name);
+      var row = el('div', 'tool-item');
+      row.setAttribute('data-tool', name);
+      row.appendChild(el('span', 'tool-item-name', name));
+      row.title = tool ? (tool.summary || '') : '';
+      row.addEventListener('click', function () {
+        if (tool) openToolForm(tool);
+      });
+      host.appendChild(row);
+    });
+  }
 
   function normalizeManifest(manifest) {
     if (!manifest || !Array.isArray(manifest.tools)) return { tools: [] };
@@ -255,6 +314,7 @@
   function onManifest(manifest) {
     state.manifest = normalizeManifest(manifest);
     renderToolTree(document.getElementById('tool-filter') ? document.getElementById('tool-filter').value : '');
+    renderRecent();
     var pending = document.getElementById('manifest-pending');
     if (pending) pending.remove();
   }
@@ -296,6 +356,7 @@
 
   function dispatchTool(name, args) {
     closeOverlays();
+    recordRecent(name);
     if (state.running) {
       showStatus('● 已有工具运行中 · ' + (state.currentCard ? state.currentCard._name : ''), 'working');
       return;
@@ -435,6 +496,23 @@
     );
   }
 
+  function appendToolRow(host, t, q) {
+    var row = el('div', 'tool-item');
+    row.setAttribute('data-tool', t.name);
+    row.appendChild(el('span', 'tool-item-name', t.name));
+    if (t.needs_approval) row.appendChild(el('span', 'tool-item-badge', '需审批'));
+    row.title = (t.group || '') + ' / ' + t.name + (t.summary ? '\n' + t.summary : '');
+    var star = el('span', 'tool-pin', (state.pinned || []).indexOf(t.name) >= 0 ? '★' : '☆');
+    star.title = (state.pinned || []).indexOf(t.name) >= 0 ? '取消收藏' : '收藏';
+    star.addEventListener('click', function (e) {
+      e.stopPropagation();
+      togglePin(t.name);
+    });
+    row.appendChild(star);
+    row.addEventListener('click', function () { openToolForm(t); });
+    host.appendChild(row);
+  }
+
   function renderToolTree(filter) {
     var host = document.getElementById('tool-tree');
     if (!host) return;
@@ -456,6 +534,21 @@
       host.appendChild(el('div', 'tool-tree-empty', '无匹配工具'));
       return;
     }
+    /* 收藏分组置顶 */
+    var pinnedTools = (state.pinned || [])
+      .map(function (name) { return getToolByName(name); })
+      .filter(Boolean)
+      .filter(function (t) { return !q || scoreTool(t, q) > 0; });
+    if (pinnedTools.length) {
+      var pg = el('div', 'tool-group');
+      var phead = el('div', 'tool-group-head');
+      phead.appendChild(el('span', 'tool-group-arrow', '▾'));
+      phead.appendChild(el('span', 'tool-group-name', '★ 收藏'));
+      phead.appendChild(el('span', 'tool-group-count', String(pinnedTools.length)));
+      pg.appendChild(phead);
+      pinnedTools.forEach(function (t) { appendToolRow(pg, t, q); });
+      host.appendChild(pg);
+    }
     names.forEach(function (g) {
       var items = groups[g].sort(function (a, b) {
         if (b.score !== a.score) return b.score - a.score;
@@ -475,16 +568,7 @@
       });
       group.appendChild(head);
       if (!state.collapsedGroups[g]) {
-        items.forEach(function (item) {
-          var t = item.tool;
-          var row = el('div', 'tool-item');
-          row.setAttribute('data-tool', t.name);
-          row.appendChild(el('span', 'tool-item-name', t.name));
-          if (t.needs_approval) row.appendChild(el('span', 'tool-item-badge', '需审批'));
-          row.title = (t.group || '') + ' / ' + t.name + (t.summary ? '\n' + t.summary : '');
-          row.addEventListener('click', function () { openToolForm(t); });
-          group.appendChild(row);
-        });
+        items.forEach(function (item) { appendToolRow(group, item.tool, q); });
       }
       host.appendChild(group);
     });
@@ -1411,6 +1495,7 @@
 
   function start() {
     initTheme();
+    loadUiPrefs();
     wireUi();
     enterDemo();
     if (!state.demo) connectBridge();
@@ -1448,6 +1533,9 @@
     },
     runTool: runToolNow,
     dispatchTool: dispatchTool,
-    renderToolTree: renderToolTree
+    renderToolTree: renderToolTree,
+    togglePin: togglePin,
+    recordRecent: recordRecent,
+    loadUiPrefs: loadUiPrefs
   };
 })();

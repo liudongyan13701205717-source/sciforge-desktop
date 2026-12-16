@@ -615,3 +615,8 @@ body {
 .chat-text.md a { color: var(--accent); }
 .chat-text.md h3, .chat-text.md h4, .chat-text.md h5 { margin: 6px 0 2px; }
 .chat-text.md ul { margin: 2px 0; padding-left: 18px; }
+
+/* T16-2 工具收藏与最近使用 */
+.tool-item .tool-pin { margin-left: auto; opacity: .45; cursor: pointer; }
+.tool-item .tool-pin:hover { opacity: 1; }
+.tool-item .tool-pin.pinned { opacity: 1; color: var(--accent, #5af); }

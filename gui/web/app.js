@@ -223,6 +223,7 @@
     overlay: null,          // {items, index}
     form: null,             // {tool, row, feedback}
     approval: null,         // {name, args, feedback}
+    sessionOverlay: null,   // {items, index} ⌃K 会话切换
     sessions: [],           // 会话列表（onSessions 回填）
     currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
     collapsedGroups: {}     // 侧栏分组收起态
@@ -538,6 +539,93 @@
     renderOverlay();
   }
 
+  /* ── ⌃K 会话切换弹层 ────────────────────────────── */
+
+  function fuzzyScoreSession(q, session) {
+    if (!q) return 1;
+    var name = (session.name || '').toLowerCase();
+    var id = (session.session_id || '').toLowerCase();
+    q = q.toLowerCase();
+    if (name.indexOf(q) >= 0) return 10 - name.indexOf(q) / 10;
+    if (id.indexOf(q) >= 0) return 2;
+    /* 子序列匹配（fuzzy） */
+    var i = 0;
+    for (var c = 0; c < name.length && i < q.length; c++) {
+      if (name.charAt(c) === q.charAt(i)) i++;
+    }
+    return i === q.length ? 1 : 0;
+  }
+
+  function getSessionOverlayItems() {
+    var q = document.getElementById('session-filter').value.trim();
+    return (state.sessions || []).filter(function (s) {
+      return fuzzyScoreSession(q, s) > 0;
+    });
+  }
+
+  function renderSessionOverlay() {
+    var list = document.getElementById('session-list');
+    clear(list);
+    state.sessionOverlay.items.forEach(function (s, i) {
+      var row = el('div', 'overlay-item' + (i === state.sessionOverlay.index ? ' sel' : ''));
+      var key = el('span', 'overlay-key', i < 9 ? String(i + 1) : '0');
+      row.appendChild(key);
+      row.appendChild(el('span', 'overlay-name', s.name || s.session_id));
+      if (s.session_id === state.currentSession) {
+        row.appendChild(el('span', 'tool-item-badge', '当前'));
+      }
+      row.title = s.session_id;
+      row.addEventListener('click', function () { pickSession(i); });
+      list.appendChild(row);
+    });
+    if (!state.sessionOverlay.items.length) {
+      list.appendChild(el('div', 'overlay-empty', '无匹配会话'));
+    }
+  }
+
+  function openSessionOverlay() {
+    closeOverlays();
+    if (!(state.sessions || []).length) {
+      showStatus('● 暂无会话 · 发送首条消息后自动创建', 'working');
+      return;
+    }
+    composer.hidden = true;
+    var ov = document.getElementById('session-overlay');
+    ov.hidden = false;
+    state.sessionOverlay = { items: getSessionOverlayItems(), index: 0 };
+    renderSessionOverlay();
+    var f = document.getElementById('session-filter');
+    f.value = '';
+    f.focus();
+  }
+
+  function moveSessionOverlay(delta) {
+    var n = state.sessionOverlay.items.length;
+    if (!n) return;
+    state.sessionOverlay.index = (state.sessionOverlay.index + delta + n) % n;
+    renderSessionOverlay();
+  }
+
+  function pickSession(i) {
+    var s = state.sessionOverlay.items[i];
+    if (!s) return;
+    closeOverlays();
+    if (state.backend && state.backend.loadSession) state.backend.loadSession(s.session_id);
+    else showStatus('● 演示模式 · 无法加载会话', 'working');
+  }
+
+  function onSessionOverlayKey(e) {
+    var key = e.key;
+    if (key === 'Escape') { closeOverlays(); e.preventDefault(); return; }
+    if (key === 'ArrowDown' || key === 'j') { moveSessionOverlay(1); e.preventDefault(); return; }
+    if (key === 'ArrowUp' || key === 'k') { moveSessionOverlay(-1); e.preventDefault(); return; }
+    if (key === 'Enter') { pickSession(state.sessionOverlay.index); e.preventDefault(); return; }
+    if (key.length === 1 && key >= '0' && key <= '9') {
+      var i = key === '0' ? 9 : (key.charCodeAt(0) - 49);
+      if (i >= 0 && i < state.sessionOverlay.items.length) { pickSession(i); e.preventDefault(); }
+    }
+  }
+
   /* ── schema 表单 ────────────────────────────────── */
 
   function paramControl(param) {
@@ -731,7 +819,8 @@
     state.overlay = null;
     state.form = null;
     state.approval = null;
-    ['tool-overlay', 'tool-form', 'approval-form'].forEach(function (id) {
+    state.sessionOverlay = null;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -767,25 +856,16 @@
   }
 
   function onSessionLoaded(session) {
-    state.currentSession = session && session.id ? session.id : null;
+    state.currentSession = session && session.session_id ? session.session_id : null;
     clear(chat);
-    var turns = (session && session.turns) || [];
-    turns.forEach(function (turn) {
-      addUser(turn.user || '');
-      if (turn.assistant) addAssistant(turn.assistant);
-      (turn.tools || []).forEach(function (tc) {
-        addToolCard({
-          t: 'tool',
-          name: tc.name,
-          args: tc.args,
-          ok: tc.ok,
-          result: tc.result
-        });
-      });
+    var msgs = (session && session.messages) || [];
+    msgs.forEach(function (m) {
+      if (m.t === 'user') addUser(m.text || '');
+      else if (m.t === 'assistant') addAssistant(m.text || '');
+      else if (m.t === 'tool') addToolCard({ t: 'tool', name: m.name, args: m.args, ok: m.ok, result: m.result });
     });
     renderSessions(state.sessions || []);
   }
-
   /* ── 桥事件 → 同一套渲染链 ───────────────────────── */
 
   function onEvent(json) {
@@ -1062,8 +1142,14 @@
 
   function onGlobalKey(e) {
     if (state.overlay) { onOverlayKey(e); return; }
+    if (state.sessionOverlay) { onSessionOverlayKey(e); return; }
     if (state.form) { onFormKey(e); return; }
     if (state.approval) { onApprovalKey(e); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      openSessionOverlay();
+      return;
+    }
     if (e.key === 'Escape' && state.running) {
       if (state.backend && state.backend.interrupt) state.backend.interrupt();
       else showStatus('● 演示模式 · 无法中断', 'working');
@@ -1091,10 +1177,11 @@
     if (!text) return;
     composer.value = '';
     flushDelta();
-    addUser(text);
     if (state.backend && state.backend.sendMessage) {
+      /* 桥模式：由桥的 user 事件统一渲染（单一渲染路径），此处不重复 addUser。 */
       state.backend.sendMessage(text);
     } else {
+      addUser(text);
       addAgentId('codex');
       addAssistant('演示模式：未连接后端，无法发送消息。可用 @ 打开工具弹层直接调用工具。');
     }

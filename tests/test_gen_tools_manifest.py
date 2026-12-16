@@ -15,7 +15,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-import gen_tools_manifest as gen  # noqa: E402
+import gen_tools_manifest as gen
 
 SOURCE_SERVER = REPO_ROOT.parent / "sciforge" / "sciforge" / "server.py"
 MANIFEST_OUT = REPO_ROOT / "gui" / "web" / "tools_manifest.json"
@@ -144,7 +144,7 @@ def test_render_manifest_json():
 def test_render_impls():
     tools = gen.extract_tools(MINI_SERVER)
     gen.assign_groups(tools)
-    text = gen.render_impls(tools, "abc123")
+    text = gen.render_impls(tools, gen.extract_helpers(MINI_SERVER, tools), "abc123")
     assert "@generated" in text
     assert "from __future__ import annotations" in text
     assert "def alpha_tool(" in text
@@ -202,3 +202,37 @@ def test_impls_module_callable():
     doc = json.loads(MANIFEST_OUT.read_text(encoding="utf-8"))
     for entry in doc["tools"]:
         assert callable(getattr(impls, entry["name"], None)), entry["name"]
+
+
+def test_helpers_carried_into_impls(tmp_path):
+    """包装体引用的模块级助手（如 _layout_for）必须随产物搬运且导入改写生效。"""
+    import importlib.util
+    server_src = (
+        "from mcp.server.fastmcp import FastMCP\n"
+        "mcp = FastMCP('x')\n"
+        "\n"
+        "def _layout_for(paper_id):\n"
+        "    from sciforge.core import get_layout\n"
+        "    lay = get_layout()\n"
+        "    lay.ensure()\n"
+        "    return lay\n"
+        "\n"
+        "@mcp.tool()\n"
+        "def alpha_tool(paper_id: str) -> dict:\n"
+        "    \"\"\"Alpha 摘要行。\"\"\"\n"
+        "    return {'paper_id': paper_id, 'layout': bool(_layout_for(paper_id))}\n"
+    )
+    src = tmp_path / 'server.py'
+    src.write_text(server_src, encoding='utf-8')
+    tools = gen.extract_tools(server_src)
+    helpers = gen.extract_helpers(server_src, tools)
+    assert [h['name'] for h in helpers] == ['_layout_for']
+    impls = gen.render_impls(tools, helpers, 'deadbeef')
+    mod_file = tmp_path / 'impls.py'
+    mod_file.write_text(impls, encoding='utf-8')
+    spec = importlib.util.spec_from_file_location('impls_test_mod', mod_file)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod._layout_for('p1') is not None
+    # 导入改写：sciforge.core → core
+    assert 'from core import get_layout' in impls

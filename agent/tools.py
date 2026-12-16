@@ -10,9 +10,10 @@ import os
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 _OFFLINE = os.environ.get("SCI_FORGE_OFFLINE") == "1"
 

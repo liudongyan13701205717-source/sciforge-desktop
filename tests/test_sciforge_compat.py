@@ -16,8 +16,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-import sciforge  # noqa: E402
-from sciforge import map_name  # noqa: E402
+import sciforge
+from sciforge import map_name
 
 
 @pytest.mark.parametrize(
@@ -67,8 +67,9 @@ def test_module_identity_same_object():
 
 
 def test_symbol_identity_same_object():
-    from core.disciplines.base import Discipline as direct_cls
     from sciforge.disciplines.base import Discipline as alias_cls
+
+    from core.disciplines.base import Discipline as direct_cls
 
     assert alias_cls is direct_cls
 
@@ -98,7 +99,7 @@ def test_anchor_flatten_mapping():
     # 源 sciforge/core/ 被拍平进桌面 core/ 根：sciforge.core 与 sciforge.core.model
     # 都必须是 core 命名空间下的对象。
     import core as base
-    import core.model as model
+    from core import model
 
     assert importlib.import_module("sciforge.core") is base
     assert importlib.import_module("sciforge.core.model") is model
@@ -109,8 +110,9 @@ def test_anchor_flatten_mapping():
 
 def test_reverse_import_order_same_object():
     # core 先加载、sciforge 后加载（以及反向）都必须拿到同一对象。
-    import core.review.validators as v1
     import sciforge.review.validators as v2
+
+    import core.review.validators as v1
 
     assert v1 is v2
     assert sys.modules["core.review.validators"] is sys.modules["sciforge.review.validators"]

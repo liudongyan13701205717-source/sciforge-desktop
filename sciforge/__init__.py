@@ -28,7 +28,7 @@ import importlib.abc
 import importlib.util
 import sys
 
-__all__ = ["map_name", "install"]
+__all__ = ["install", "map_name"]
 
 _ALIAS = "sciforge"
 _BASE = "core"

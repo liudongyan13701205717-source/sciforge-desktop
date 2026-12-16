@@ -19,11 +19,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from gui import bridge, tool_registry  # noqa: E402
+from gui import bridge, tool_registry
 
 pytest.importorskip("PySide6.QtCore")
 
-from PySide6.QtCore import QCoreApplication  # noqa: E402
+from PySide6.QtCore import QCoreApplication
 
 
 class Recorder:
@@ -73,7 +73,7 @@ def backend(app: Any) -> Any:
 
 @pytest.fixture()
 def rec(backend: Any, monkeypatch: pytest.MonkeyPatch) -> Recorder:
-    monkeypatch.setattr(bridge.session_store, "list_sessions", lambda: [])
+    monkeypatch.setattr(bridge.session_store, "list_sessions", list)
     return Recorder(backend)
 
 

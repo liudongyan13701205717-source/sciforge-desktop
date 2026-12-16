@@ -158,6 +158,32 @@ def extract_tools(server_src: str) -> list[dict]:
     return out
 
 
+def extract_helpers(server_src: str, tools: list[dict]) -> list[dict]:
+    """提取包装体引用到的模块级非工具函数（如 _layout_for），随产物搬运。
+
+    判定：模块级 FunctionDef、无 @mcp.tool 装饰、名字出现在任一包装体源码中。
+    """
+    wrapper_src = "\n".join(t["src"] for t in tools)
+    tree = ast.parse(server_src)
+    lines = server_src.splitlines()
+    tool_names = {t["name"] for t in tools}
+    out: list[dict] = []
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or node.name in tool_names:
+            continue
+        if any(isinstance(d, ast.Call) for d in node.decorator_list):
+            continue  # @mcp.tool() 装饰的已单独处理
+        if re.search(r"\bmcp\.", "\n".join(lines[node.lineno - 1:node.end_lineno])):
+            continue  # 引用 FastMCP 实例的函数（如 run()）不随产物搬运
+        if not re.search(r"\b" + re.escape(node.name) + r"\b", wrapper_src):
+            continue
+        out.append({
+            "name": node.name,
+            "src": "\n".join(lines[node.lineno - 1:node.end_lineno]),
+        })
+    return out
+
+
 def assign_groups(tools: list[dict]) -> None:
     """按 GROUPS 前缀规则分组（首个命中优先，与源仓文档生成器语义一致）。"""
     for t in tools:
@@ -204,13 +230,13 @@ def render_manifest(tools: list[dict], source_commit: str) -> str:
     return json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
 
 
-def render_impls(tools: list[dict], source_commit: str) -> str:
+def render_impls(tools: list[dict], helpers: list[dict], source_commit: str) -> str:
     head = "\n".join([
-        '"""工具实现（{n} 个包装体，逐字复用源仓 server.py，@generated）。'.format(n=len(tools)),
+        f'"""工具实现（{len(tools)} 个包装体 + {len(helpers)} 个模块级助手，逐字复用源仓 server.py，@generated）。',
         "",
         "由 scripts/gen_tools_manifest.py 生成，请勿手改。",
-        "源：sciforge/sciforge/server.py @ {c}".format(c=source_commit),
-        "生成日期：{d}".format(d=_now_iso()),
+        f"源：sciforge/sciforge/server.py @ {source_commit}",
+        f"生成日期：{_now_iso()}",
         "重新生成：python scripts/gen_tools_manifest.py --write",
         '"""',
         "",
@@ -219,8 +245,10 @@ def render_impls(tools: list[dict], source_commit: str) -> str:
         "",
         "",
     ])
+    helper_src = "\n\n\n".join(rewrite_imports(h["src"]) for h in helpers)
     body = "\n\n\n".join(rewrite_imports(t["src"]) for t in tools)
-    return head + body + "\n"
+    parts = [p for p in (helper_src, body) if p]
+    return head + "\n\n\n".join(parts) + "\n"
 
 
 def _source_commit(source: Path) -> str:
@@ -270,10 +298,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     src = args.source.read_text(encoding="utf-8")
     tools = extract_tools(src)
+    helpers = extract_helpers(src, tools)
     assign_groups(tools)
     commit = _source_commit(args.source)
     manifest_text = render_manifest(tools, commit)
-    impls_text = render_impls(tools, commit)
+    impls_text = render_impls(tools, helpers, commit)
 
     if args.write:
         MANIFEST_OUT.write_text(manifest_text, encoding="utf-8")

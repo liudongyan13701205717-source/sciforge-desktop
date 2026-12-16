@@ -15,7 +15,8 @@ def test_core_formal_projected():
     src = _REPO.parent / "sciforge" / "sciforge" / "formal" / "lean.py"
     dst = _REPO / "core" / "formal" / "lean.py"
     assert dst.is_file() and src.is_file()
-    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()  # noqa: E731
+    def sha(p):
+        return hashlib.sha256(p.read_bytes()).hexdigest()
     assert sha(dst) == sha(src)
 
 

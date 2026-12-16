@@ -22,8 +22,11 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from gui import tool_registry  # noqa: E402
-from sessions import session_store  # noqa: E402
+from gui import (
+    chat_log,
+    tool_registry,
+)
+from sessions import session_store
 
 
 def _dumps(payload: Any) -> str:
@@ -50,7 +53,7 @@ def _create_backend_class() -> type:
         因此这里不需要、也不能直接操作前端。
         """
 
-        def __init__(self, backend: "Backend", name: str, args: dict) -> None:
+        def __init__(self, backend: Backend, name: str, args: dict) -> None:
             super().__init__()
             self._backend = backend
             self._name = name
@@ -75,8 +78,30 @@ def _create_backend_class() -> type:
             super().__init__(parent)
             self._pool = QThreadPool(self)
             self._busy = False
+            self._session_id: str | None = None
 
-        # ---- 内部：事件发射 ----
+        # ---- 内部：会话与事件 ----
+
+        def _ensure_session(self, seed_text: str) -> None:
+            """无会话时懒建（名字取种子文本前 20 字），并刷新前端会话列表。"""
+            if self._session_id is not None:
+                return
+            self._session_id = chat_log.new_session_id()
+            session_store.create_session(str(seed_text)[:20])
+            # create_session 生成了自己的 id，这里取回实际文件
+            sessions = session_store.list_sessions()
+            if sessions:
+                self._session_id = sessions[-1]["session_id"]
+            self.sessionsReady.emit(_dumps(session_store.list_sessions()))
+
+        def _persist(self, entry: dict) -> None:
+            """向当前会话追加一条消息（落库失败不影响前端渲染）。"""
+            if self._session_id is None:
+                return
+            try:
+                chat_log.append(self._session_id, entry)
+            except (FileNotFoundError, ValueError, OSError):
+                pass
 
         def emit_event(self, payload: dict) -> None:
             """发一条 appendEvent（payload 整体序列化）。"""
@@ -84,7 +109,7 @@ def _create_backend_class() -> type:
 
         def emit_tool_done(self, name: str, args: dict, res: dict,
                            elapsed_ms: int) -> None:
-            """工具跑完：先状态行，再工具卡片（可被工作线程调用）。"""
+            """工具跑完：先状态行，再工具卡片，最后落库（可被工作线程调用）。"""
             ok = bool(res.get("ok"))
             status = f"✓ 完成 · {elapsed_ms}ms" if ok else f"✗ {_first_line(res.get('error', ''))}"
             self.emit_event({"kind": "tool_status", "name": name, "status": status})
@@ -100,6 +125,12 @@ def _create_backend_class() -> type:
             else:
                 card["error"] = res.get("error")
             self.emit_event(card)
+            # 落库（delta 不落，成品才落）：成功记 result，失败记 error 文本
+            self._ensure_session(name)
+            self._persist(chat_log.new_entry(
+                "tool", name=name, args=args, ok=ok,
+                result=res.get("result") if ok else res.get("error"),
+            ))
             self._set_busy(False)
 
         def _set_busy(self, value: bool) -> None:
@@ -134,6 +165,49 @@ def _create_backend_class() -> type:
                              "status": f"Running · {name}"})
             self._set_busy(True)
             self._pool.start(_ToolRunner(self, name, args))
+
+        @Slot(str)
+        def sendMessage(self, text: str) -> None:
+            """用户消息：懒建会话 → 落库 user 条目 → appendEvent 回显。"""
+            text = (text or "").strip()
+            if not text:
+                self.emit_event({"kind": "error", "text": "消息为空"})
+                return
+            self._ensure_session(text)
+            self._persist(chat_log.new_entry("user", text=text))
+            self.emit_event({"kind": "user", "text": text})
+
+        @Slot(str)
+        def newSession(self, name: str) -> None:
+            """新建会话：切走当前会话，前端清空重放空列表。"""
+            session_id = chat_log.new_session_id()
+            session_store.create_session((name or "").strip()[:20] or "新对话")
+            sessions = session_store.list_sessions()
+            self._session_id = sessions[-1]["session_id"] if sessions else session_id
+            self.sessionsReady.emit(_dumps(sessions))
+            self.sessionLoaded.emit(_dumps({
+                "session_id": self._session_id,
+                "name": (name or "").strip() or "新对话",
+                "messages": [],
+            }))
+
+        @Slot(str)
+        def loadSession(self, session_id: str) -> None:
+            """加载历史会话：全量 messages 发给前端重放（与实时渲染同一函数）。"""
+            try:
+                doc = session_store.load_session(session_id)
+            except ValueError:
+                doc = None
+            if doc is None:
+                self.emit_event({"kind": "error", "text": f"未找到会话: {session_id}"})
+                return
+            self._session_id = session_id
+            self.sessionsReady.emit(_dumps(session_store.list_sessions()))
+            self.sessionLoaded.emit(_dumps({
+                "session_id": session_id,
+                "name": doc.get("name", ""),
+                "messages": doc.get("data", {}).get("messages", []),
+            }))
 
         # ---- 辅助 ----
 

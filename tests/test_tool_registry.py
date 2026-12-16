@@ -10,13 +10,11 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from gui import tool_impls_gen as impls  # noqa: E402
-from gui import tool_registry as reg  # noqa: E402
+from gui import tool_impls_gen as impls
+from gui import tool_registry as reg
 
 
 def test_load_manifest_default():

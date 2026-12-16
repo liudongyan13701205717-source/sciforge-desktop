@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """sciforge <-> sciforge-desktop 核心同步脚本（单向投影 + 一致性校验）。
 
 用途

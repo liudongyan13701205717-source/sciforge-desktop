@@ -10,7 +10,8 @@ import json
 import queue
 import subprocess
 import threading
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 _PROTOCOL_VERSION = "2024-11-05"
 

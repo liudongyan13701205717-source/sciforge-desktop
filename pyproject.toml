@@ -21,3 +21,8 @@ sciforge-desktop = "cli.main:main"
 
 [tool.setuptools.packages.find]
 include = ["cli*", "core*", "api*", "sessions*", "agent*", "gui*", "sciforge*"]
+[tool.ruff.lint.per-file-ignores]
+# 测试与 gui 的 sys.path 引导、core/ 投影内的惰性导入：E402 为固有形态。
+"tests/**" = ["E402"]
+"gui/**" = ["E402"]
+"core/**" = ["E402"]

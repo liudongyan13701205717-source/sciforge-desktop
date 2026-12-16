@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 # 会话 id 允许的字符集：uuid4().hex 为 32 位小写十六进制，另允许连字符。
 _SESSION_ID_CHARS = frozenset("0123456789abcdefABCDEF-")
 

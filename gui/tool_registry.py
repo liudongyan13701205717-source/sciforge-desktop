@@ -21,7 +21,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from gui import tool_impls_gen as impls  # noqa: E402
+from gui import tool_impls_gen as impls
 
 DEFAULT_MANIFEST = REPO_ROOT / "gui" / "web" / "tools_manifest.json"
 

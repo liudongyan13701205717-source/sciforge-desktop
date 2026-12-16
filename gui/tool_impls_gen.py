@@ -1,8 +1,8 @@
 """工具实现（78 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 6d9b2b02779dd78e2ef97db0a536b22f75c1cb3a
-生成日期：2026-12-16T14:36:17Z
+源：sciforge/sciforge/server.py @ 68e771661478c3e412b1f67cf92a2316a7aa9fba
+生成日期：2026-12-16T16:34:52Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 

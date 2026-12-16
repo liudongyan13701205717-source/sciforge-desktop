@@ -1211,6 +1211,13 @@
       state.overlay.index = 0;
       renderOverlay();
     });
+    var sessFilter = document.getElementById('session-filter');
+    if (sessFilter) sessFilter.addEventListener('input', function () {
+      if (!state.sessionOverlay) return;
+      state.sessionOverlay.items = getSessionOverlayItems();
+      state.sessionOverlay.index = 0;
+      renderSessionOverlay();
+    });
     composer.addEventListener('keydown', onComposerKey);
     document.addEventListener('keydown', onGlobalKey);
   }

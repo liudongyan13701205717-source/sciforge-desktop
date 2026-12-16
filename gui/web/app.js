@@ -236,6 +236,8 @@
     usage: null,            // {input, output} 最近 usage
     helpOpen: false,        // 帮助弹层开着
     pinned: [],             // 收藏工具名（localStorage）
+    projectsList: [],       // 课题列表缓存
+    currentProject: null,   // 当前课题 id
     recent: [],             // 最近使用工具名（上限 8）
     settingsOpen: false,    // 设置面板开着
     currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
@@ -1013,7 +1015,7 @@
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
       '/ 命令（/theme /settings /tools /resume /new）',
-      '⌃K 会话切换 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
+      '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
       list.appendChild(el('div', 'overlay-item', line));
@@ -1073,6 +1075,52 @@
     });
     renderSessions(state.sessions || []);
   }
+  /* ── 课题工作区（T16-3）── */
+
+  function onProjects(projects) {
+    state.projectsList = projects || [];
+    var host = document.getElementById('projects');
+    if (!host) return;
+    clear(host);
+    if (!projects || !projects.length) {
+      host.appendChild(el('div', 'sb-empty', '暂无课题'));
+      return;
+    }
+    projects.forEach(function (pr) {
+      var row = el('div', 'sb-item' + (pr.project_id === state.currentProject ? ' sel' : ''));
+      row.setAttribute('data-project', pr.project_id);
+      row.appendChild(el('span', 'sb-item-name', pr.name || pr.project_id));
+      if (pr.topic) row.title = pr.topic;
+      row.addEventListener('click', function () {
+        if (state.backend && state.backend.openProject) state.backend.openProject(pr.project_id);
+        else showStatus('● 演示模式 · 无法打开课题', 'working');
+      });
+      host.appendChild(row);
+    });
+  }
+
+  function onProjectLoaded(doc) {
+    state.currentProject = doc && doc.project_id ? doc.project_id : null;
+    clear(chat);
+    var timeline = (doc && doc.data && doc.data.timeline) || [];
+    timeline.forEach(function (m) {
+      if (m.t === 'user') addUser(m.text || '');
+      else if (m.t === 'assistant') addAssistant(m.text || '');
+      else if (m.t === 'tool') addToolCard({ t: 'tool', name: m.name, args: m.args, ok: m.ok, result: m.result });
+    });
+    if (!timeline.length) addNotice('课题暂无动态 · 发消息或跑工具后自动进入时间线');
+    showStatus('● 课题 · ' + (doc.name || ''), 'ok');
+    onProjects(state.projectsList || []);  // 重渲染列表以刷新高亮
+  }
+
+  function newProjectFromUi() {
+    var name = composer.value.trim();
+    composer.value = '';
+    if (!name) { showStatus('● 输入课题名后按 ⌃J', 'working'); return; }
+    if (state.backend && state.backend.newProject) state.backend.newProject(name);
+    else showStatus('● 演示模式 · 无法新建课题', 'working');
+  }
+
   /* ── 桥事件 → 同一套渲染链 ───────────────────────── */
 
   function onEvent(json) {
@@ -1380,6 +1428,11 @@
       openSettingsForm();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'j' || e.key === 'J')) {
+      e.preventDefault();
+      newProjectFromUi();
+      return;
+    }
     if (e.key === 'Escape' && state.running) {
       if (state.backend && state.backend.interrupt) state.backend.interrupt();
       else showStatus('● 演示模式 · 无法中断', 'working');
@@ -1484,6 +1537,8 @@
         backend.manifestReady.connect(onManifest);
         backend.sessionsReady.connect(onSessions);
         backend.sessionLoaded.connect(onSessionLoaded);
+        backend.projectsReady.connect(onProjects);
+        backend.projectLoaded.connect(onProjectLoaded);
         backend.appendEvent.connect(onEvent);
         backend.stateChanged.connect(onStateChanged);
         backend.bootstrap();
@@ -1497,6 +1552,7 @@
     initTheme();
     loadUiPrefs();
     wireUi();
+    onProjects([]);  // 空态（桥 bootstrap 后被真实列表替换）
     enterDemo();
     if (!state.demo) connectBridge();
     if (!state.manifest) {
@@ -1536,6 +1592,8 @@
     renderToolTree: renderToolTree,
     togglePin: togglePin,
     recordRecent: recordRecent,
-    loadUiPrefs: loadUiPrefs
+    loadUiPrefs: loadUiPrefs,
+    onProjects: onProjects,
+    onProjectLoaded: onProjectLoaded
   };
 })();

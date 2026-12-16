@@ -1,0 +1,122 @@
+"""桥的课题工作区测试（T16 Task 3）：CRUD 槽 + 绑定会话 + 时间线。"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from gui import bridge  # noqa: E402
+from sessions import project_store, session_store  # noqa: E402
+
+pytest.importorskip("PySide6.QtCore")
+
+from PySide6.QtCore import QCoreApplication  # noqa: E402
+
+
+class Recorder:
+    def __init__(self, backend: Any) -> None:
+        self.events: list[dict] = []
+        self.projects: list[list] = []
+        self.loaded: list[dict] = []
+        backend.appendEvent.connect(lambda p: self.events.append(json.loads(p)))
+        backend.projectsReady.connect(lambda p: self.projects.append(json.loads(p)))
+        backend.projectLoaded.connect(lambda p: self.loaded.append(json.loads(p)))
+
+
+@pytest.fixture()
+def app() -> Any:
+    inst = QCoreApplication.instance()
+    if inst is None:
+        inst = QCoreApplication([])
+    return inst
+
+
+@pytest.fixture()
+def backend(app: Any) -> Any:
+    return bridge.Backend()
+
+
+@pytest.fixture()
+def rec(backend: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
+    d = tmp_path / "projects"
+    d.mkdir()
+    s = tmp_path / "sessions"
+    s.mkdir()
+    monkeypatch.setattr(project_store, "_projects_dir", lambda: d)
+    monkeypatch.setattr(session_store, "_sessions_dir", lambda: s)
+    monkeypatch.setattr(bridge.session_store, "_sessions_dir", lambda: s)
+    return Recorder(backend)
+
+
+def _pump(app: Any, backend: Any) -> None:
+    backend.wait_for_idle(30000)
+    for _ in range(50):
+        app.processEvents()
+
+
+def test_new_project_emits_ready_and_loaded(app, backend, rec):
+    backend.newProject("剪枝综述", "pruning survey")
+    _pump(app, backend)
+    assert rec.projects and len(rec.projects[-1]) == 1
+    assert rec.loaded[-1]["name"] == "剪枝综述"
+    assert rec.loaded[-1]["topic"] == "pruning survey"
+    assert rec.loaded[-1]["data"]["session_ids"] == []
+
+
+def test_open_project_replays_full_doc(app, backend, rec):
+    pid = project_store.create_project("课题X")
+    project_store.bind_session(pid, "a" * 32)
+    backend.openProject(pid)
+    _pump(app, backend)
+    payload = rec.loaded[-1]
+    assert payload["project_id"] == pid
+    assert payload["data"]["session_ids"] == ["a" * 32]
+
+
+def test_open_unknown_project_emits_error(app, backend, rec):
+    backend.openProject("deadbeef" * 4)
+    _pump(app, backend)
+    errs = [e for e in rec.events if e["kind"] == "error"]
+    assert errs and "未找到课题" in errs[0]["text"]
+
+
+def test_bind_current_session(app, backend, rec, monkeypatch):
+    backend.sendMessage("第一条")  # 懒建会话
+    _pump(app, backend)
+    sessions = session_store.list_sessions()
+    assert len(sessions) == 1
+    sid = sessions[0]["session_id"]
+
+    backend.newProject("我的课题")
+    _pump(app, backend)
+    backend.bindCurrentSession()
+    _pump(app, backend)
+    pid = rec.loaded[-1]["project_id"]
+    doc = project_store.get_project(pid)
+    assert sid in doc["data"]["session_ids"]
+    # projectLoaded 刷新，时间线带出该会话的条目
+    assert rec.loaded[-1]["data"].get("timeline_count", 0) >= 1
+
+
+def test_project_timeline_counts_tool_entries(app, backend, rec, monkeypatch):
+    monkeypatch.setattr(bridge.tool_registry, "dispatch",
+                        lambda name, args: {"ok": True, "result": {"n": 1}})
+    backend.sendMessage("先跑个工具")
+    backend.runTool("list_disciplines", "{}")
+    _pump(app, backend)
+    sid = session_store.list_sessions()[0]["session_id"]
+
+    pid = project_store.create_project("课题T")
+    project_store.bind_session(pid, sid)
+    backend.openProject(pid)
+    _pump(app, backend)
+    payload = rec.loaded[-1]
+    assert payload["data"]["timeline_count"] >= 1
+    assert any(t["t"] == "tool" for t in payload["data"].get("timeline", []))

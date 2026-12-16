@@ -28,6 +28,7 @@ from gui import (
     tool_registry,
 )
 from gui.approval import ApprovalGate
+from sessions import project_store
 from sessions import session_store
 
 
@@ -113,6 +114,8 @@ def _create_backend_class() -> type:
         manifestReady = Signal(str)
         sessionsReady = Signal(str)
         sessionLoaded = Signal(str)
+        projectsReady = Signal(str)
+        projectLoaded = Signal(str)
         appendEvent = Signal(str)
         stateChanged = Signal(str)
 
@@ -124,6 +127,7 @@ def _create_backend_class() -> type:
             self._gate = ApprovalGate()
             self._interrupt = threading.Event()
             self._last_call_id = ""
+            self._current_project: str | None = None
 
         # ---- 内部：会话与事件 ----
 
@@ -131,12 +135,7 @@ def _create_backend_class() -> type:
             """无会话时懒建（名字取种子文本前 20 字），并刷新前端会话列表。"""
             if self._session_id is not None:
                 return
-            self._session_id = chat_log.new_session_id()
-            session_store.create_session(str(seed_text)[:20])
-            # create_session 生成了自己的 id，这里取回实际文件
-            sessions = session_store.list_sessions()
-            if sessions:
-                self._session_id = sessions[-1]["session_id"]
+            self._session_id = session_store.create_session(str(seed_text)[:20])
             self.sessionsReady.emit(_dumps(session_store.list_sessions()))
 
         def _persist(self, entry: dict) -> None:
@@ -189,6 +188,7 @@ def _create_backend_class() -> type:
             """前端加载完成后拉取 manifest 与会话列表。"""
             self.manifestReady.emit(_dumps(tool_registry.load_manifest()))
             self.sessionsReady.emit(_dumps(session_store.list_sessions()))
+            self.projectsReady.emit(_dumps(project_store.list_projects()))
             self._set_busy(False)
 
         @Slot(str, str)
@@ -308,6 +308,59 @@ def _create_backend_class() -> type:
             path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
             self.emit_event({"kind": "notice", "text": "✓ 设置已保存"})
 
+        # ---- 课题工作区（T16-3）----
+
+        def _emit_project(self, pid: str) -> None:
+            """发 projectLoaded（含绑定会话的条目时间线）。"""
+            doc = project_store.get_project(pid)
+            if doc is None:
+                self.emit_event({"kind": "error", "text": f"未找到课题: {pid}"})
+                return
+            timeline: list[dict] = []
+            for sid in doc.get("data", {}).get("session_ids", []):
+                try:
+                    timeline.extend(chat_log.read(sid))
+                except (ValueError, FileNotFoundError, OSError):
+                    continue  # 绑定的会话已删/非法：跳过
+
+            doc["data"]["timeline"] = timeline
+            doc["data"]["timeline_count"] = len(timeline)
+            self.projectsReady.emit(_dumps(project_store.list_projects()))
+            self.projectLoaded.emit(_dumps(doc))
+
+        @Slot(str, str)
+        def newProject(self, name: str, topic: str = "") -> None:
+            pid = project_store.create_project(name, topic=topic)
+            self._current_project = pid
+            self._emit_project(pid)
+
+        @Slot(str)
+        def openProject(self, pid: str) -> None:
+            try:
+                doc = project_store.get_project(pid)
+            except ValueError:
+                doc = None
+            if doc is None:
+                self.emit_event({"kind": "error", "text": f"未找到课题: {pid}"})
+                return
+            self._current_project = pid
+            self._emit_project(pid)
+
+        @Slot()
+        def bindCurrentSession(self) -> None:
+            if self._current_project and self._session_id:
+                project_store.bind_session(self._current_project, self._session_id)
+                self._emit_project(self._current_project)
+
+        @Slot(str)
+        def updateProject(self, pid: str, status: str = "", name: str = "", topic: str = "") -> None:
+            try:
+                project_store.update_project(
+                    pid, status=status or None, name=name or None, topic=topic or None)
+                self._emit_project(pid)
+            except (FileNotFoundError, ValueError) as e:
+                self.emit_event({"kind": "error", "text": str(e)})
+
         @Slot(result=str)
         def getSettings(self) -> str:
             try:
@@ -319,10 +372,8 @@ def _create_backend_class() -> type:
         @Slot(str)
         def newSession(self, name: str) -> None:
             """新建会话：切走当前会话，前端清空重放空列表。"""
-            session_id = chat_log.new_session_id()
-            session_store.create_session((name or "").strip()[:20] or "新对话")
+            self._session_id = session_store.create_session((name or "").strip()[:20] or "新对话")
             sessions = session_store.list_sessions()
-            self._session_id = sessions[-1]["session_id"] if sessions else session_id
             self.sessionsReady.emit(_dumps(sessions))
             self.sessionLoaded.emit(_dumps({
                 "session_id": self._session_id,

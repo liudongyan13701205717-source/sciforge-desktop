@@ -226,6 +226,7 @@
     sessionOverlay: null,   // {items, index} ⌃K 会话切换
     sessions: [],           // 会话列表（onSessions 回填）
     usage: null,            // {input, output} 最近 usage
+    helpOpen: false,        // 帮助弹层开着
     settingsOpen: false,    // 设置面板开着
     currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
     collapsedGroups: {}     // 侧栏分组收起态
@@ -908,12 +909,33 @@
     showStatus('● ctx ' + pct + '%', 'working');
   }
 
+  function openHelpOverlay() {
+    closeOverlays();
+    composer.hidden = true;
+    var ov = document.getElementById('help-overlay');
+    ov.hidden = false;
+    var list = document.getElementById('help-list');
+    clear(list);
+    [
+      '⏎ 发送 · Shift+⏎ 换行',
+      'Esc 中断 / 清空 / 关弹层',
+      '@ 打开工具弹层',
+      '/ 命令（/theme /settings /tools /resume /new）',
+      '⌃K 会话切换 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
+      '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
+    ].forEach(function (line) {
+      list.appendChild(el('div', 'overlay-item', line));
+    });
+    state.helpOpen = true;
+  }
+
   function closeOverlays() {
     state.overlay = null;
     state.form = null;
     state.approval = null;
     state.sessionOverlay = null;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay'].forEach(function (id) {
+    state.helpOpen = false;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -1242,6 +1264,20 @@
     if (state.sessionOverlay) { onSessionOverlayKey(e); return; }
     if (state.form) { onFormKey(e); return; }
     if (state.approval) { onApprovalKey(e); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 't' || e.key === 'T')) {
+      e.preventDefault();
+      toggleTheme();
+      return;
+    }
+    if (e.key === '?' && !state.helpOpen) {
+      e.preventDefault();
+      openHelpOverlay();
+      return;
+    }
+    if (e.key === 'Escape' && state.helpOpen) {
+      closeOverlays();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
       e.preventDefault();
       openSessionOverlay();
@@ -1255,6 +1291,11 @@
     if (e.key === 'Escape' && state.running) {
       if (state.backend && state.backend.interrupt) state.backend.interrupt();
       else showStatus('● 演示模式 · 无法中断', 'working');
+      return;
+    }
+    if (e.key === 'Escape' && composer.value) {
+      composer.value = '';
+      showStatus('● 已清空输入', 'ok');
     }
   }
 
@@ -1274,11 +1315,30 @@
     }
   }
 
+  function runCommand(text) {
+    var cmd = text.slice(1).trim().toLowerCase();
+    if (cmd === 'theme') { toggleTheme(); return; }
+    if (cmd === 'settings') { openSettingsForm(); return; }
+    if (cmd === 'tools') { openToolOverlay(); return; }
+    if (cmd === 'resume') { openSessionOverlay(); return; }
+    if (cmd === 'new') {
+      if (state.backend && state.backend.newSession) state.backend.newSession('新对话');
+      else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }
+      return;
+    }
+    addNotice('未知命令 /' + cmd + ' · 可用：/theme /settings /tools /resume /new');
+  }
+
   function sendComposer() {
     var text = composer.value.trim();
     if (!text) return;
     composer.value = '';
     flushDelta();
+    if (text.charAt(0) === '/') {
+      addNotice(text);
+      runCommand(text);
+      return;
+    }
     if (state.backend && state.backend.sendMessage) {
       /* 桥模式：由桥的 user 事件统一渲染（单一渲染路径），此处不重复 addUser。 */
       state.backend.sendMessage(text);

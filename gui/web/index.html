@@ -20,6 +20,14 @@
       <div id="projects" class="sb-list"></div>
       <button id="export-project-btn" class="tool-filter" style="margin-top:4px">⇩ 导出课题汇总</button>
     </section>
+    <section class="sb-section" id="literature-section">
+      <h2>文献</h2>
+      <div id="lit-add-row" style="display:flex;gap:4px;padding:0 8px 6px">
+        <input id="lit-input" class="tool-filter" type="text" placeholder="DOI / 标题…" spellcheck="false" autocomplete="off">
+        <button id="lit-add-btn" class="tool-action" type="button">＋</button>
+      </div>
+      <div id="lit-list" class="sb-list"></div>
+    </section>
     <section class="sb-section" id="tools-section">
       <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 2l5 5-7 7H2v-5z"/><path d="M7 4l5 5"/></svg>工具库</h2>
       <input id="tool-filter" class="tool-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">

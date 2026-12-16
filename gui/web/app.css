@@ -652,3 +652,8 @@ body {
 /* T17-1 论文工作台 */
 .paper-sections { display: flex; flex-direction: column; gap: 2px; }
 .paper-section { padding: 3px 8px; border-left: 2px solid var(--accent); color: var(--fg); }
+
+/* T18-1 文献卡片 */
+.tool-item-badge.ok { color: var(--green); }
+.tool-item-badge.warn { color: var(--red); }
+#lit-add-row { align-items: center; }

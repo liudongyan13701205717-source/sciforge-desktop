@@ -238,6 +238,7 @@
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
     paper: null,            // 论文工作台当前学科
+    litCards: [],           // 文献卡片（localStorage）
     currentProject: null,   // 当前课题 id
     recent: [],             // 最近使用工具名（上限 8）
     settingsOpen: false,    // 设置面板开着
@@ -261,6 +262,8 @@
       if (Array.isArray(pinned)) state.pinned = pinned;
       var recent = JSON.parse(_lsGet('sciforge.recent') || '[]');
       if (Array.isArray(recent)) state.recent = recent;
+      var lit = JSON.parse(_lsGet('sciforge.lit') || '[]');
+      if (Array.isArray(lit)) state.litCards = lit;
     } catch (e) { /* 损坏数据当空处理 */ }
   }
 
@@ -514,6 +517,98 @@
     row.appendChild(star);
     row.addEventListener('click', function () { openToolForm(t); });
     host.appendChild(row);
+  }
+
+  /* ── 文献卡片库（T18-1）── */
+
+  function saveLit() {
+    _lsSet('sciforge.lit', JSON.stringify(state.litCards));
+  }
+
+  function renderLit() {
+    var host = document.getElementById('lit-list');
+    if (!host) return;
+    clear(host);
+    if (!state.litCards.length) {
+      host.appendChild(el('div', 'tool-tree-empty', '暂无文献卡片'));
+      return;
+    }
+    state.litCards.forEach(function (card, i) {
+      var row = el('div', 'tool-item');
+      row.appendChild(el('span', 'tool-item-name', card.title));
+      if (card.doi) row.appendChild(el('span', 'tool-item-badge', card.doi));
+      row.appendChild(el('span', 'tool-item-badge' + (card.verified ? ' ok' : ' warn'),
+        card.verified ? '已验证' : '未验证'));
+      row.title = card.title;
+      var del = el('span', 'tool-pin', '✕');
+      del.title = '删除卡片';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        state.litCards.splice(i, 1);
+        saveLit();
+        renderLit();
+      });
+      row.appendChild(del);
+      host.appendChild(row);
+    });
+  }
+
+  function addLitCard(meta) {
+    /* 去重：同 DOI（或同名无 DOI）不重复入库 */
+    var dup = state.litCards.some(function (c) {
+      if (meta.doi && c.doi) return c.doi === meta.doi;
+      return !meta.doi && !c.doi && c.title === meta.title;
+    });
+    if (dup) {
+      showStatus('● 文献已在卡片库', 'working');
+      return false;
+    }
+    state.litCards.unshift({
+      title: meta.title || meta.query || '未命名',
+      doi: meta.doi || '',
+      verified: !!meta.verified,
+      ts: Date.now(),
+    });
+    if (state.litCards.length > 100) state.litCards.length = 100;
+    saveLit();
+    renderLit();
+    return true;
+  }
+
+  function addLitFromInput() {
+    var input = document.getElementById('lit-input');
+    var query = (input.value || '').trim();
+    if (!query) { showStatus('● 输入 DOI 或标题', 'working'); return; }
+    input.value = '';
+    var isDoi = /^10\./.test(query) || query.indexOf('doi:') === 0;
+    var toolName = isDoi ? 'paper_metadata' : 'verify_claim';
+    var args = isDoi ? { doi: query.replace(/^doi:/, '') } : { claim: query };
+    recordRecent(toolName);
+    if (state.backend && state.backend.runTool) {
+      /* 桥模式：dispatch 走桥，卡片在 tool 事件后由这里补——简化：直接走前端 dispatch 不可用，
+         改为经桥 runTool 并在 tool_card 事件里挑 paper_metadata 结果入库。 */
+      state.backend.runTool(toolName, JSON.stringify(args));
+      showStatus('● 文献检索中 · ' + toolName, 'working');
+      state.litPending = { query: query, isDoi: isDoi };
+      return;
+    }
+    /* 演示模式：降级「未验证」卡片 */
+    addLitCard({ title: query, doi: isDoi ? query : '', verified: false });
+  }
+
+  function handleToolCardForLit(ev) {
+    if (!state.litPending) return;
+    if (ev.kind !== 'tool_card') return;
+    var pending = state.litPending;
+    state.litPending = null;
+    var meta = { title: pending.query, doi: pending.isDoi ? pending.query : '',
+                 verified: !!ev.ok };
+    if (ev.ok && ev.result && typeof ev.result === 'object') {
+      meta.title = ev.result.title || meta.title;
+      meta.doi = ev.result.doi || meta.doi;
+      meta.verified = true;
+    }
+    addLitCard(meta);
   }
 
   function renderToolTree(filter) {
@@ -1242,6 +1337,7 @@
       case 'tool_card':
         state.currentCard = addToolCard(ev);
         state.running = true;
+        handleToolCardForLit(ev);
         break;
       case 'approval':
         openApprovalForm({ name: ev.name || '', needs_approval: true }, {}, ev.call_id || '');
@@ -1621,6 +1717,12 @@
     });
     var settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) settingsBtn.addEventListener('click', openSettingsForm);
+    var litBtn = document.getElementById('lit-add-btn');
+    if (litBtn) litBtn.addEventListener('click', addLitFromInput);
+    var litInput = document.getElementById('lit-input');
+    if (litInput) litInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addLitFromInput(); }
+    });
     var exportBtn = document.getElementById('export-btn');
     if (exportBtn) exportBtn.addEventListener('click', function () {
       var sid = state.currentSession;
@@ -1689,6 +1791,7 @@
     loadUiPrefs();
     wireUi();
     onProjects([]);  // 空态（桥 bootstrap 后被真实列表替换）
+    renderLit();
     enterDemo();
     if (!state.demo) connectBridge();
     if (!state.manifest) {
@@ -1730,6 +1833,8 @@
     recordRecent: recordRecent,
     loadUiPrefs: loadUiPrefs,
     onProjects: onProjects,
-    onProjectLoaded: onProjectLoaded
+    onProjectLoaded: onProjectLoaded,
+    addLitCard: addLitCard,
+    renderLit: renderLit
   };
 })();

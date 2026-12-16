@@ -78,7 +78,9 @@ def run_agent_turn(cfg: dict, tools_manifest: dict, history: list,
 
     def flush_assistant() -> None:
         if pending_text:
-            new_entries.append({"t": "assistant", "text": "".join(pending_text)})
+            full = "".join(pending_text)
+            new_entries.append({"t": "assistant", "text": full})
+            on_event(("assistant_text", {"text": full}))
             pending_text.clear()
 
     rounds = 0
@@ -108,7 +110,9 @@ def run_agent_turn(cfg: dict, tools_manifest: dict, history: list,
                     flush_assistant()
                     on_event(ev)
                     tool_calls.append(payload)
-                else:  # usage / done / error 原样转发
+                else:  # usage / done / error 原样转发；done 前先定型 assistant 段
+                    if kind == "done":
+                        flush_assistant()
                     on_event(ev)
 
             if not tool_calls:

@@ -1162,6 +1162,7 @@
         appendDelta(ev.text);
         break;
       case 'assistant_text':
+        if (_deltaLine) { flushDelta(); break; }  // 流式行已定型为富文本，不重复
         addAssistant(ev.text);
         break;
       case 'tool_status':
@@ -1195,13 +1196,22 @@
   function appendDelta(text) {
     if (!_deltaLine) {
       _deltaLine = el('div', 'chat-line assistant');
+      var body = el('span', 'chat-text');
+      _deltaLine.appendChild(body);
       chat.appendChild(_deltaLine);
     }
-    _deltaLine.textContent += (text || '');
+    _deltaLine._text = (_deltaLine._text || '') + (text || '');
+    _deltaLine.querySelector('.chat-text').textContent = _deltaLine._text;
     scrollBottom();
   }
 
   function flushDelta() {
+    /* 流式行定型：有 Markdown 标记则替换为富渲染（与 addAssistant 同一渲染器）。 */
+    if (_deltaLine && window.sciforgeMd && window.sciforgeMd.looksLikeMarkdown(_deltaLine._text)) {
+      var body = _deltaLine.querySelector('.chat-text');
+      body.classList.add('md');
+      body.innerHTML = window.sciforgeMd.render(_deltaLine._text);
+    }
     _deltaLine = null;
   }
 

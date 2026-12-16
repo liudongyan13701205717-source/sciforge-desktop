@@ -278,6 +278,8 @@ def _create_backend_class() -> type:
             kind, payload = ev
             if kind == "delta":
                 self.emit_event({"kind": "assistant_delta", "text": payload.get("text", "")})
+            elif kind == "assistant_text":
+                self.emit_event({"kind": "assistant_text", "text": payload.get("text", "")})
             elif kind == "tool_call":
                 self._last_call_id = payload.get("id", "")
                 self.emit_event({"kind": "notice", "text": f"调用工具 {payload.get('name', '')}…"})

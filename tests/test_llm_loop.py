@@ -57,7 +57,7 @@ def test_no_tool_round_emits_delta_and_done():
     out = run_agent_turn({}, MANIFEST, [{"t": "user", "text": "hi"}],
                          fake_tool_runner, events.append, threading.Event(),
                          adapter=adapter)
-    assert [k for k, _ in events] == ["delta", "done"]
+    assert [k for k, _ in events] == ["delta", "assistant_text", "done"]
     assert out == [{"t": "assistant", "text": "你好"}]
 
 
@@ -72,7 +72,7 @@ def test_tool_round_runs_tool_and_continues():
                          adapter=adapter)
     assert TOOL_RUNNER_CALLS == [("list_disciplines", {})]
     kinds = [k for k, _ in events]
-    assert kinds == ["delta", "tool_call", "delta", "done"]
+    assert kinds == ["delta", "assistant_text", "tool_call", "delta", "assistant_text", "done"]
     # 第二轮的 messages 应包含工具结果（回填）
     second = adapter.calls[1]
     assert second[-1]["role"] == "tool"
@@ -98,7 +98,7 @@ def test_tool_runner_failure_still_continues():
     out = run_agent_turn({}, MANIFEST, [], failing_runner, events.append, threading.Event(),
                          adapter=adapter)
     kinds = [k for k, _ in events]
-    assert kinds == ["tool_call", "delta", "done"]
+    assert kinds == ["tool_call", "delta", "assistant_text", "done"]
     assert out[-1] == {"t": "assistant", "text": "已处理失败"}
 
 

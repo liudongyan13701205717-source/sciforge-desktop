@@ -225,6 +225,8 @@
     approval: null,         // {name, args, feedback}
     sessionOverlay: null,   // {items, index} ⌃K 会话切换
     sessions: [],           // 会话列表（onSessions 回填）
+    usage: null,            // {input, output} 最近 usage
+    settingsOpen: false,    // 设置面板开着
     currentSession: null,   // 当前会话 id（onSessionLoaded 赋值）
     collapsedGroups: {}     // 侧栏分组收起态
   };
@@ -771,7 +773,7 @@
 
   /* ── 审批表单（y/n；本地直调与 LLM 触发共用同一道门）── */
 
-  function openApprovalForm(tool, args) {
+  function openApprovalForm(tool, args, callId) {
     closeOverlays();
     composer.hidden = true;
     var form = document.getElementById('approval-form');
@@ -794,7 +796,7 @@
     no.addEventListener('click', approveNo);
     actions.appendChild(yes);
     actions.appendChild(no);
-    state.approval = { name: tool.name, args: args, feedback: feedback };
+    state.approval = { name: tool.name, args: args, feedback: feedback, callId: callId || '' };
     yes.focus();
   }
 
@@ -802,6 +804,10 @@
     var a = state.approval;
     if (!a) return;
     closeOverlays();
+    if (a.callId && state.backend && state.backend.approve) {
+      state.backend.approve(a.callId, true);
+      return;
+    }
     dispatchTool(a.name, a.args);
   }
 
@@ -811,8 +817,95 @@
     var name = a.name;
     var args = a.args;
     closeOverlays();
+    if (a.callId && state.backend && state.backend.approve) {
+      state.backend.approve(a.callId, false);
+      return;
+    }
     addToolCard({ t: 'tool', name: name, args: args, ok: false, result: '已取消' });
     showStatus('✗ 已取消 · ' + name, 'err');
+  }
+
+  /* ── 设置面板（⌃,）：provider/base_url/api_key/model ── */
+
+  function openSettingsForm() {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('settings-form');
+    form.hidden = false;
+    var body = document.getElementById('settings-body');
+    clear(body);
+    var current = {};
+    if (state.backend && state.backend.getSettings) {
+      try { current = JSON.parse(state.backend.getSettings()); } catch (e) { current = {}; }
+    }
+    var fields = [
+      ['provider', '服务商', 'select', ['openai', 'anthropic']],
+      ['base_url', 'Base URL', 'text', null],
+      ['api_key', 'API Key', 'password', null],
+      ['model', '模型名', 'text', null],
+    ];
+    fields.forEach(function (f) {
+      var row = el('div', 'form-row');
+      row.appendChild(el('label', 'form-label', f[1]));
+      var input;
+      if (f[2] === 'select') {
+        input = document.createElement('select');
+        input.className = 'form-input';
+        f[3].forEach(function (opt) {
+          var o = document.createElement('option');
+          o.value = opt; o.textContent = opt;
+          if ((current[f[0]] || 'openai') === opt) o.selected = true;
+          input.appendChild(o);
+        });
+      } else {
+        input = document.createElement('input');
+        input.type = f[2];
+        input.className = 'form-input';
+        input.value = current[f[0]] || '';
+      }
+      input.id = 'settings-' + f[0];
+      row.appendChild(input);
+      body.appendChild(row);
+    });
+    var feedback = document.getElementById('settings-feedback');
+    clear(feedback);
+    var actions = document.getElementById('settings-actions');
+    clear(actions);
+    var saveBtn = el('button', 'form-run', '保存（⌘⏎）');
+    saveBtn.type = 'button';
+    saveBtn.addEventListener('click', saveSettingsForm);
+    var cancelBtn = el('button', 'form-cancel', 'Esc 取消');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(saveBtn);
+    actions.appendChild(cancelBtn);
+    state.settingsOpen = true;
+    var first = body.querySelector('select, input');
+    if (first) first.focus();
+  }
+
+  function saveSettingsForm() {
+    if (!state.backend || !state.backend.saveSettings) {
+      showStatus('● 演示模式 · 无后端可写设置', 'working');
+      return;
+    }
+    var cfg = {
+      provider: document.getElementById('settings-provider').value,
+      base_url: document.getElementById('settings-base_url').value.trim(),
+      api_key: document.getElementById('settings-api_key').value.trim(),
+      model: document.getElementById('settings-model').value.trim(),
+    };
+    state.backend.saveSettings(JSON.stringify(cfg));
+    closeOverlays();
+    showStatus('● LLM · ' + (cfg.model || '未设模型'), 'working');
+  }
+
+  function updateCtxStatus() {
+    var u = state.usage;
+    if (!u) return;
+    var tokens = (u.input || 0) + (u.output || 0);
+    var pct = Math.min(Math.round(tokens * 100 / (128 * 1024)), 100);
+    showStatus('● ctx ' + pct + '%', 'working');
   }
 
   function closeOverlays() {
@@ -895,7 +988,11 @@
         state.running = true;
         break;
       case 'approval':
-        addNotice('需要审批：' + (ev.name || '') + '（call_id=' + (ev.call_id || '') + '）');
+        openApprovalForm({ name: ev.name || '', needs_approval: true }, {}, ev.call_id || '');
+        break;
+      case 'usage':
+        state.usage = { input: ev.input || 0, output: ev.output || 0 };
+        updateCtxStatus();
         break;
       case 'notice':
         addNotice(ev.text || '');
@@ -1150,6 +1247,11 @@
       openSessionOverlay();
       return;
     }
+    if (e.key === ',') {
+      e.preventDefault();
+      openSettingsForm();
+      return;
+    }
     if (e.key === 'Escape' && state.running) {
       if (state.backend && state.backend.interrupt) state.backend.interrupt();
       else showStatus('● 演示模式 · 无法中断', 'working');
@@ -1199,9 +1301,7 @@
       else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }
     });
     var settingsBtn = document.getElementById('settings-btn');
-    if (settingsBtn) settingsBtn.addEventListener('click', function () {
-      addNotice('设置面板将在后续任务实现');
-    });
+    if (settingsBtn) settingsBtn.addEventListener('click', openSettingsForm);
     var filter = document.getElementById('tool-filter');
     if (filter) filter.addEventListener('input', function () { renderToolTree(filter.value); });
     var ovFilter = document.getElementById('overlay-filter');

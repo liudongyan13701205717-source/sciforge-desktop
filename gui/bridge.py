@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,27 @@ from gui import (
     chat_log,
     tool_registry,
 )
+from gui.approval import ApprovalGate
 from sessions import session_store
+
+
+def _config_path() -> Path:
+    """设置文件（monkeypatch 目标）。"""
+    return Path.home() / ".sciforge-desktop" / "config.json"
+
+
+def _load_cfg() -> dict | None:
+    try:
+        cfg = json.loads(_config_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return cfg if isinstance(cfg, dict) and cfg.get("api_key") else None
+
+
+def run_agent_turn_fn(cfg, manifest, history, tool_runner, on_event, interrupt, **kw):
+    """LLM 循环入口（模块级钩子，测试可替换）。"""
+    from gui.llm.loop import run_agent_turn
+    return run_agent_turn(cfg, manifest, history, tool_runner, on_event, interrupt, **kw)
 
 
 def _dumps(payload: Any) -> str:
@@ -65,6 +86,27 @@ def _create_backend_class() -> type:
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             self._backend.emit_tool_done(self._name, self._args, res, elapsed_ms)
 
+    class _AgentRunner(QRunnable):
+        """线程池里跑 LLM agent 循环（on_event 只 emit 信号）。"""
+
+        def __init__(self, backend: Backend, cfg: dict, history: list) -> None:
+            super().__init__()
+            self._backend = backend
+            self._cfg = cfg
+            self._history = history
+
+        def run(self) -> None:
+            try:
+                run_agent_turn_fn(
+                    self._cfg, tool_registry.load_manifest(), self._history,
+                    self._backend._run_tool_gated,
+                    self._backend._on_llm_event,
+                    self._backend._interrupt,
+                )
+            except Exception as e:  # noqa: BLE001 —— 循环外兜底
+                self._backend.emit_event({"kind": "error", "text": str(e)})
+                self._backend._set_busy(False)
+
     class Backend(QObject):
         """暴露给 QWebChannel 的后端对象（JS 侧 new QWebChannel(...).objects.backend）。"""
 
@@ -79,6 +121,9 @@ def _create_backend_class() -> type:
             self._pool = QThreadPool(self)
             self._busy = False
             self._session_id: str | None = None
+            self._gate = ApprovalGate()
+            self._interrupt = threading.Event()
+            self._last_call_id = ""
 
         # ---- 内部：会话与事件 ----
 
@@ -168,7 +213,7 @@ def _create_backend_class() -> type:
 
         @Slot(str)
         def sendMessage(self, text: str) -> None:
-            """用户消息：懒建会话 → 落库 user 条目 → appendEvent 回显。"""
+            """用户消息：落库 → 有配置走 LLM 循环，无配置走本地模式提示。"""
             text = (text or "").strip()
             if not text:
                 self.emit_event({"kind": "error", "text": "消息为空"})
@@ -176,6 +221,100 @@ def _create_backend_class() -> type:
             self._ensure_session(text)
             self._persist(chat_log.new_entry("user", text=text))
             self.emit_event({"kind": "user", "text": text})
+
+            cfg = _load_cfg()
+            if not cfg:
+                self.emit_event({
+                    "kind": "notice",
+                    "text": "⌃, 配置模型后回车对话 · @ 直接调工具",
+                })
+                return
+
+            history = self._recent_history()
+            self._interrupt.clear()
+            self._set_busy(True)
+            self._pool.start(_AgentRunner(self, cfg, history))
+
+        def _recent_history(self) -> list[dict]:
+            """当前会话最近消息（LLM 上下文，截 100 条）。"""
+            if self._session_id is None:
+                return []
+            msgs = chat_log.read(self._session_id)
+            return msgs[-100:]
+
+        def _run_tool_gated(self, name: str, args: dict) -> dict:
+            """tool_runner：needs_approval 工具先过审批门（emit approval 事件）。"""
+            entry = tool_registry.tool_entry(name)
+            if entry is not None and entry.get("needs_approval"):
+                call_id = self._last_call_id or f"call-{name}-{int(time.time() * 1000)}"
+                self.emit_event({"kind": "approval", "call_id": call_id, "name": name})
+                verdict = self._gate.request(call_id)
+                if not verdict["approved"]:
+                    self.emit_event({"kind": "tool_status", "name": name,
+                                     "status": "✗ 已拒绝 · " + name})
+                    self.emit_event({"kind": "tool_card", "name": name, "args": args,
+                                     "ok": False, "error": "user declined"})
+                    self._persist(chat_log.new_entry(
+                        "tool", name=name, args=args, ok=False, result="user declined"))
+                    return {"ok": False, "error": "user declined"}
+            started = time.perf_counter()
+            res = tool_registry.dispatch(name, args)
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            ok = bool(res.get("ok"))
+            status = f"✓ 完成 · {elapsed_ms}ms" if ok else f"✗ {_first_line(res.get('error', ''))}"
+            self.emit_event({"kind": "tool_status", "name": name, "status": status})
+            self.emit_event({
+                "kind": "tool_card", "name": name, "args": args, "ok": ok, "ms": elapsed_ms,
+                **({"result": res.get("result")} if ok else {"error": res.get("error")}),
+            })
+            self._persist(chat_log.new_entry(
+                "tool", name=name, args=args, ok=ok,
+                result=res.get("result") if ok else res.get("error"),
+            ))
+            return res
+
+        def _on_llm_event(self, ev: tuple) -> None:
+            """StreamEvent → appendEvent 映射（LLM 循环线程安全：只 emit 信号）。"""
+            kind, payload = ev
+            if kind == "delta":
+                self.emit_event({"kind": "assistant_delta", "text": payload.get("text", "")})
+            elif kind == "tool_call":
+                self._last_call_id = payload.get("id", "")
+                self.emit_event({"kind": "notice", "text": f"调用工具 {payload.get('name', '')}…"})
+            elif kind == "done":
+                self.emit_event({"kind": "notice", "text": f"● 完成（{payload.get('reason', '')}）"})
+                self._set_busy(False)
+            elif kind == "error":
+                self.emit_event({"kind": "error", "text": payload.get("message", "未知错误")})
+                self._set_busy(False)
+
+        @Slot(str, bool)
+        def approve(self, call_id: str, ok: bool) -> None:
+            """审批裁决回填（y/n → ApprovalGate）。"""
+            self._gate.approve(call_id, ok)
+
+        @Slot(str)
+        def saveSettings(self, settings_json: str) -> None:
+            """设置写 ~/.sciforge-desktop/config.json（不存在则建目录）。"""
+            try:
+                cfg = json.loads(settings_json)
+                if not isinstance(cfg, dict):
+                    raise ValueError("settings 必须是 JSON 对象")
+            except (ValueError, json.JSONDecodeError) as e:
+                self.emit_event({"kind": "error", "text": f"设置解析失败: {e}"})
+                return
+            path = _config_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.emit_event({"kind": "notice", "text": "✓ 设置已保存"})
+
+        @Slot(result=str)
+        def getSettings(self) -> str:
+            try:
+                cfg = json.loads(_config_path().read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                cfg = {}
+            return _dumps(cfg if isinstance(cfg, dict) else {})
 
         @Slot(str)
         def newSession(self, name: str) -> None:

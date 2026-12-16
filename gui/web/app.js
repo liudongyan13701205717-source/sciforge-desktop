@@ -110,7 +110,15 @@
 
   function addAssistant(text) {
     flushDelta();
-    var line = el('div', 'chat-line assistant', text);
+    var line = el('div', 'chat-line assistant');
+    var body = el('span', 'chat-text');
+    if (window.sciforgeMd && window.sciforgeMd.looksLikeMarkdown(text)) {
+      body.classList.add('md');
+      body.innerHTML = window.sciforgeMd.render(text);
+    } else {
+      body.textContent = text;
+    }
+    line.appendChild(body);
     chat.appendChild(line);
     scrollBottom();
     return line;

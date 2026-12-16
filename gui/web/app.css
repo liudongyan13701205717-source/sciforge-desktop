@@ -607,3 +607,11 @@ body {
   color: var(--dim);
   padding-bottom: 4px;
 }
+
+/* Markdown 富文本（.chat-text.md）*/
+.chat-text.md p { margin: 2px 0; }
+.chat-text.md pre { background: var(--code-bg, rgba(127,127,127,.12)); padding: 6px 8px; border-radius: 4px; overflow-x: auto; }
+.chat-text.md code { font-family: var(--font-mono, monospace); font-size: .92em; }
+.chat-text.md a { color: var(--accent); }
+.chat-text.md h3, .chat-text.md h4, .chat-text.md h5 { margin: 6px 0 2px; }
+.chat-text.md ul { margin: 2px 0; padding-left: 18px; }

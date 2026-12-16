@@ -90,7 +90,6 @@ def test_request_body_and_headers(monkeypatch):
 def test_sse_lines_split_across_reads(monkeypatch):
     """SSE 分片到 read 边界也要能拼回事件。"""
     body = sse('data: {"choices":[{"delta":{"content":"a"}}]}', "data: [DONE]")
-    capture: dict[str, Any] = {}
 
     class Trickle(io.BytesIO):
         def read(self, n=-1):

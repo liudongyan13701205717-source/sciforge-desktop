@@ -107,8 +107,8 @@ def test_max_rounds_fuse_emits_error():
               for i in range(25)]
     adapter = make_adapter(rounds)
     events = []
-    out = run_agent_turn({}, MANIFEST, [], fake_tool_runner, events.append,
-                         threading.Event(), max_rounds=3, adapter=adapter)
+    run_agent_turn({}, MANIFEST, [], fake_tool_runner, events.append,
+                   threading.Event(), max_rounds=3, adapter=adapter)
     assert events[-1][0] == "error"
     assert "最大轮数" in events[-1][1]["message"]
     assert len(TOOL_RUNNER_CALLS) == 3

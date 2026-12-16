@@ -219,6 +219,15 @@ def _create_backend_class() -> type:
                 self.emit_event({"kind": "error", "text": "消息为空"})
                 return
             self._ensure_session(text)
+            # 课题自动绑定（T17-2）：有打开的课题且会话尚未绑定时自动归入
+            if self._current_project and self._session_id:
+                doc = project_store.get_project(self._current_project)
+                if doc is not None and self._session_id not in doc.get("data", {}).get("session_ids", []):
+                    try:
+                        project_store.bind_session(self._current_project, self._session_id)
+                        self._emit_project(self._current_project)
+                    except (FileNotFoundError, ValueError, OSError):
+                        pass  # 课题已删：不影响对话
             self._persist(chat_log.new_entry("user", text=text))
             self.emit_event({"kind": "user", "text": text})
 

@@ -29,6 +29,9 @@ class Recorder:
         backend.projectsReady.connect(lambda p: self.projects.append(json.loads(p)))
         backend.projectLoaded.connect(lambda p: self.loaded.append(json.loads(p)))
 
+    def of_kind(self, kind: str) -> list[dict]:
+        return [e for e in self.events if e["kind"] == kind]
+
 
 @pytest.fixture()
 def app() -> Any:
@@ -120,3 +123,30 @@ def test_project_timeline_counts_tool_entries(app, backend, rec, monkeypatch):
     payload = rec.loaded[-1]
     assert payload["data"]["timeline_count"] >= 1
     assert any(t["t"] == "tool" for t in payload["data"].get("timeline", []))
+
+
+def test_auto_bind_on_message_when_project_open(app, backend, rec):
+    """T17-2：打开课题后发消息 → 新会话自动归入课题。"""
+    backend.newProject("自动绑定课题")
+    _pump(app, backend)
+    pid = rec.loaded[-1]["project_id"]
+    backend.sendMessage("第一条绑定消息")
+    _pump(app, backend)
+    doc = project_store.get_project(pid)
+    sessions = session_store.list_sessions()
+    assert len(sessions) == 1
+    assert sessions[0]["session_id"] in doc["data"]["session_ids"]
+    # 时间线来自 chat_log（绑定先于落库 → 本条在绑定后写入文件，重读文件核对）
+    doc = project_store.get_project(pid)
+    sid = sessions[0]["session_id"]
+    msgs = session_store.load_session(sid)["data"]["messages"]
+    assert any(m.get("text") == "第一条绑定消息" for m in msgs)
+    assert rec.loaded[-1]["data"]["session_ids"] == [sid]
+
+
+def test_no_project_no_autobind(app, backend, rec):
+    """无课题时行为不变（不报错、消息照发）。"""
+    backend.sendMessage("无课题消息")
+    _pump(app, backend)
+    assert rec.of_kind("user") and session_store.list_sessions()
+    assert project_store.list_projects() == []

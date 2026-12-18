@@ -321,7 +321,17 @@
     return { generated_at: manifest.generated_at, tools: tools };
   }
 
-  function onManifest(manifest) {
+  /* 桥信号 payload 统一解析（QWebChannel 传来的是 JSON 字符串；测试可直接传对象）。 */
+  function _parse(json) {
+    if (typeof json === 'string') {
+      try { return JSON.parse(json); } catch (e) { return null; }
+    }
+    return json;
+  }
+
+  function onManifest(json) {
+    var manifest = _parse(json);
+    if (!manifest) return;
     state.manifest = normalizeManifest(manifest);
     renderToolTree(document.getElementById('tool-filter') ? document.getElementById('tool-filter').value : '');
     renderRecent();
@@ -1310,7 +1320,8 @@
   }
 
   function onSearchResults(payload) {
-    var res = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    var res = _parse(payload);
+    if (!res) return;
     var list = document.getElementById('search-list');
     if (!list || !state.searchOpen) return;
     clear(list);
@@ -1389,12 +1400,14 @@
     });
   }
 
-  function onSessions(sessions) {
+  function onSessions(json) {
+    var sessions = _parse(json);
     state.sessions = sessions || [];
     renderSessions(state.sessions);
   }
 
-  function onSessionLoaded(session) {
+  function onSessionLoaded(json) {
+    var session = _parse(json);
     state.currentSession = session && session.session_id ? session.session_id : null;
     clear(chat);
     var msgs = (session && session.messages) || [];
@@ -1429,7 +1442,8 @@
     });
   }
 
-  function onProjectLoaded(doc) {
+  function onProjectLoaded(json) {
+    var doc = _parse(json);
     state.currentProject = doc && doc.project_id ? doc.project_id : null;
     clear(chat);
     var timeline = (doc && doc.data && doc.data.timeline) || [];

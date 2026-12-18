@@ -136,7 +136,15 @@ def _create_backend_class() -> type:
             """无会话时懒建（名字取种子文本前 20 字），并刷新前端会话列表。"""
             if self._session_id is not None:
                 return
-            self._session_id = session_store.create_session(str(seed_text)[:20])
+            seed = str(seed_text)
+            name = seed[:20]
+            self._session_id = session_store.create_session(name)
+            if len(seed) > 20:
+                # 名字被截断：提示可用 /new 重命名（不覆盖内容）
+                self.emit_event({
+                    "kind": "notice",
+                    "text": "会话名已截断为「" + name + "」· 可用 /new 重建并自定义名称",
+                })
             self.sessionsReady.emit(_dumps(session_store.list_sessions()))
 
         def _persist(self, entry: dict) -> None:

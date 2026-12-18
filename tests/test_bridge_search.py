@@ -101,3 +101,17 @@ def test_search_cap_50(app, backend, rec):
     assert len(res["hits"]) <= 50
     # 30 条消息全命中但受 50 上限约束（此处 30 < 50）
     assert res["total"] == 30
+
+
+def test_long_seed_name_truncation_notice(app, backend, rec):
+    """T21-4：会话名截断时 notice 建议 /new 重命名。"""
+    backend.sendMessage("这是一个超过二十个字符的很长很长的首条消息用来测试截断提示逻辑")
+    _pump(app, backend)
+    notices = [e for e in rec.events if e["kind"] == "notice" and "截断" in e["text"]]
+    assert notices and "/new" in notices[0]["text"]
+
+
+def test_short_seed_name_no_notice(app, backend, rec):
+    backend.sendMessage("短名")
+    _pump(app, backend)
+    assert not [e for e in rec.events if e["kind"] == "notice" and "截断" in e["text"]]

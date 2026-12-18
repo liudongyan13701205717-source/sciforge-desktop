@@ -1924,6 +1924,13 @@
       openSessionOverlay();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'f' || e.key === 'F')) {
+      // composer 有输入时不抢焦点（避免与输入法/文本编辑冲突）
+      if (document.activeElement === composer && composer.value) return;
+      e.preventDefault();
+      openSearchOverlay();
+      return;
+    }
     if (e.key === ',') {
       e.preventDefault();
       openSettingsForm();

@@ -668,3 +668,8 @@ body {
 .dash-bar-fill { display: block; height: 100%; background: var(--accent); }
 .dash-bar-count { flex: none; color: var(--dim); font-size: 11px; }
 #dash-stats { flex-wrap: wrap; }
+
+/* T21-3 活动折线与验证率 */
+#dash-trend { margin: 2px 0 4px; }
+.tool-item-badge.ok { color: var(--green); }
+.tool-item-badge.warn { color: var(--red); }

@@ -1515,6 +1515,43 @@
     renderDashboard(doc);                  // 统计看板（T19-2）
   }
 
+  function renderTrendLine(timeline) {
+    /* 按日聚合消息数 → SVG 折线（零依赖手绘）。乱序/缺 ts 容错。 */
+    var host = document.getElementById('dash-trend');
+    if (!host) return;
+    clear(host);
+    var byDay = {};
+    timeline.forEach(function (m) {
+      var day = (m.ts || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      byDay[day] = (byDay[day] || 0) + 1;
+    });
+    var days = Object.keys(byDay).sort();
+    if (days.length < 2) {
+      host.appendChild(el('div', 'tool-tree-empty', '活动跨度不足一天，暂无趋势'));
+      return;
+    }
+    var w = 240, h = 48, pad = 4;
+    var max = 1;
+    days.forEach(function (d) { if (byDay[d] > max) max = byDay[d]; });
+    var pts = days.map(function (d, i) {
+      var x = pad + (i * (w - pad * 2)) / (days.length - 1);
+      var y = h - pad - (byDay[d] * (h - pad * 2)) / max;
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    poly.setAttribute('points', pts);
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', 'var(--accent)');
+    poly.setAttribute('stroke-width', '1.5');
+    svg.appendChild(poly);
+    host.appendChild(svg);
+    host.appendChild(el('div', 'form-desc', days[0] + ' → ' + days[days.length - 1] + ' · 峰值 ' + max + ' 条/日'));
+  }
+
   function renderDashboard(doc) {
     var host = document.getElementById('project-dashboard');
     if (!host) return;
@@ -1534,6 +1571,15 @@
     timeline.forEach(function (m) {
       if (m.t === 'tool') toolBy[m.name || '(unknown)'] = (toolBy[m.name || '(unknown)'] || 0) + 1;
     });
+    renderTrendLine(timeline);
+    var verified = timeline.filter(function (m) {
+      return m.t === 'tool' && m.ok === true;
+    }).length;
+    var failed = timeline.filter(function (m) {
+      return m.t === 'tool' && m.ok === false;
+    }).length;
+    stats.appendChild(el('span', 'tool-item-badge ok', '验证 ' + verified + '✓'));
+    if (failed) stats.appendChild(el('span', 'tool-item-badge warn', '失败 ' + failed + '✗'));
     var names = Object.keys(toolBy).sort(function (a, b) { return toolBy[b] - toolBy[a]; }).slice(0, 8);
     var max = names.length ? toolBy[names[0]] : 1;
     var bars = document.getElementById('dash-bars');

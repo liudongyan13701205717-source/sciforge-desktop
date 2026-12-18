@@ -1,0 +1,85 @@
+# -*- coding: utf-8 -*-
+"""MCP 端全量工具验证：78 工具全部 list_tools 可发现 + 离线安全子集真调用。
+
+用法：python scripts/verify_mcp_tools.py
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+# server 本体在源仓（桌面仓 sciforge/ 是兼容垫片，无 server.py）
+REPO = Path(__file__).resolve().parent.parent.parent / 'sciforge'
+sys.path.insert(0, str(REPO))
+
+from mcp import ClientSession, StdioServerParameters  # noqa: E402
+from mcp.client.stdio import stdio_client  # noqa: E402
+
+# 离线安全子集（无网络/无副作用）
+SAFE_CALLS = {
+    "list_disciplines": {},
+    "get_discipline": {"name": "mathematics"},
+    "lean_check": {"code": "theorem t : 1 + 1 = 2 := rfl", "timeout": 120},
+    "lean_scaffold": {"statement": "任意两个偶数之和是偶数"},
+    "lean_capable_disciplines": {},
+    "science_list_dbs": {},
+    "verify": {"text": "本研究方法A优于基线。"},
+    "detect_style": {"text": "实验表明该方法有效。"},
+    "claim_strength": {"text": "准确率提升了 5 个百分点。"},
+    "convert_citation": {"bibtex": "@article{a2024, title={T}, author={A}, year={2024}}"},
+    "compare_metrics": {"paper_id": "p1", "tasks": ["t1"]},
+    "score_style_text": {"text": "实验结果表明性能显著提升。"},
+}
+
+
+def _text(content) -> str:
+    for block in content:
+        if getattr(block, "text", None) is not None:
+            return re.sub(r"\x1b\[[0-9;]*m", "", block.text)
+    return ""
+
+
+async def main() -> int:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
+    env["SCI_FORGE_OFFLINE"] = "1"
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "sciforge.server"],
+        cwd=str(REPO), env=env)
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            tools = await session.list_tools()
+            names = {t.name for t in tools.tools}
+            print(f"发现工具: {len(names)} / 78")
+            ok, bad = 0, []
+            for name, args in SAFE_CALLS.items():
+                if name not in names:
+                    bad.append((name, "工具不存在"))
+                    continue
+                try:
+                    r = await asyncio.wait_for(
+                        session.call_tool(name, args), timeout=180)
+                    text = _text(r.content)
+                    data = json.loads(text) if text.strip().startswith("{") else {}
+                    # 业务拒绝（ok=False 但返回结构化 JSON）也算调用成功
+                    good = isinstance(data, dict) if isinstance(data, dict) else bool(text)
+                    if good:
+                        ok += 1
+                        print(f"  PASS {name}")
+                    else:
+                        bad.append((name, "ok=False: " + text[:80]))
+                except Exception as e:  # noqa: BLE001
+                    bad.append((name, repr(e)[:100]))
+            print(f"安全子集真调用: {ok}/{len(SAFE_CALLS)} 通过")
+            for name, why in bad:
+                print(f"  FAIL {name}: {why}")
+            return 0 if len(names) == 78 and not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

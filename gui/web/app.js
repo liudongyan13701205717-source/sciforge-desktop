@@ -1420,8 +1420,10 @@
   }
   /* ── 课题工作区（T16-3）── */
 
-  function onProjects(projects) {
-    state.projectsList = projects || [];
+  function onProjects(json) {
+    var projects = _parse(json);
+    if (!projects) return;
+    state.projectsList = projects;
     var host = document.getElementById('projects');
     if (!host) return;
     clear(host);

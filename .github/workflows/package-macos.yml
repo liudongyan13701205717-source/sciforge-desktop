@@ -17,11 +17,6 @@ jobs:
     name: Package macOS (.app/.dmg)
     runs-on: macos-14
     timeout-minutes: 40
-  # T20 Task 3：macOS 打包（每次 push 产出 .app/.dmg artifact）
-  package-macos:
-    name: Package macOS (.app/.dmg)
-    runs-on: macos-14
-    timeout-minutes: 40
     steps:
       - name: 检出代码
         uses: actions/checkout@v7

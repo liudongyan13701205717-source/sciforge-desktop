@@ -242,6 +242,8 @@
     paper: null,            // 论文工作台当前学科
     reviewQueue: [],        // 审稿流待跑工具队列
     reviewText: '',         // 审稿原文
+    reviewResults: {},      // {claim_strength: {...}, detect_style: {...}}
+    reviewInjected: false,  // 当前结果是否已注入对话
     litCards: [],           // 文献卡片（localStorage）
     currentProject: null,   // 当前课题 id
     recent: [],             // 最近使用工具名（上限 8）
@@ -1177,6 +1179,8 @@
     if (!text.trim()) { showStatus('● 粘贴待审段落后再分析', 'working'); return; }
     state.reviewText = text;
     state.reviewQueue = ['claim_strength', 'detect_style'];
+    state.reviewResults = {};
+    state.reviewInjected = false;
     var results = document.getElementById('review-results');
     clear(results);
     results.appendChild(el('div', 'tool-tree-empty', '分析中…'));
@@ -1201,6 +1205,7 @@
   }
 
   function renderReviewResult(name, result) {
+    state.reviewResults[name] = result;
     var results = document.getElementById('review-results');
     if (!results) return;
     var block = el('div', 'form-row');
@@ -1209,6 +1214,34 @@
     pre.textContent = JSON.stringify(result, null, 2);
     block.appendChild(pre);
     results.appendChild(block);
+    if (Object.keys(state.reviewResults).length === 2 && !state.reviewInjected) {
+      var injectBtn = el('button', 'form-run', '发入对话（接续分析）');
+      injectBtn.type = 'button';
+      injectBtn.id = 'review-inject-btn';
+      injectBtn.addEventListener('click', injectReviewToChat);
+      results.appendChild(injectBtn);
+    }
+  }
+
+  function injectReviewToChat() {
+    var btn = document.getElementById('review-inject-btn');
+    if (state.reviewInjected) return;
+    state.reviewInjected = true;
+    if (btn) { btn.disabled = true; btn.textContent = '已注入 ✓'; }
+    var r = state.reviewResults;
+    var cs = r.claim_strength || {};
+    var ds = r.detect_style || {};
+    var md = '**导师模式 · 双视角审稿结果**\n\n'
+      + '**主张强度**\n\n```json\n' + JSON.stringify(cs, null, 2) + '\n```\n\n'
+      + '**文体检测**\n\n```json\n' + JSON.stringify(ds, null, 2) + '\n```\n\n'
+      + '原文（节选）：' + (state.reviewText || '').slice(0, 200);
+    if (state.backend && state.backend.sendMessage) {
+      state.backend.sendMessage('请基于以下审稿结果给出修改建议：\n\n' + md);
+      showStatus('● 审稿结果已发入对话', 'ok');
+    } else {
+      addAssistant(md);
+      showStatus('● 已注入（演示模式）', 'ok');
+    }
   }
 
   /* tool_card 事件里接管审稿队列工具的结果 */

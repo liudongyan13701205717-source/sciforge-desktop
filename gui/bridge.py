@@ -116,6 +116,7 @@ def _create_backend_class() -> type:
         sessionLoaded = Signal(str)
         projectsReady = Signal(str)
         projectLoaded = Signal(str)
+        searchResults = Signal(str)
         appendEvent = Signal(str)
         stateChanged = Signal(str)
 
@@ -437,6 +438,37 @@ def _create_backend_class() -> type:
                 self._emit_project(pid)
             except (FileNotFoundError, ValueError) as e:
                 self.emit_event({"kind": "error", "text": str(e)})
+
+        @Slot(str)
+        def searchAll(self, query: str) -> None:
+            """跨会话搜索：大小写不敏感匹配 user/assistant/tool 条目，上限 50 命中。"""
+            query = (query or "").strip()
+            if not query:
+                self.emit_event({"kind": "error", "text": "查询为空"})
+                return
+            q = query.lower()
+            hits: list[dict] = []
+            total = 0
+            for meta in session_store.list_sessions():
+                doc = session_store.load_session(meta["session_id"])
+                if doc is None:
+                    continue
+                for m in doc.get("data", {}).get("messages", []):
+                    text = (m.get("text") or m.get("result")
+                            or json.dumps(m.get("args", ""), ensure_ascii=False, default=str))
+                    text = str(text)
+                    if q in text.lower():
+                        total += 1
+                        if len(hits) < 50:
+                            pos = text.lower().find(q)
+                            snippet = text[max(0, pos - 30):pos + 60].replace("\n", " ")
+                            hits.append({
+                                "session_id": meta["session_id"],
+                                "session_name": meta.get("name", ""),
+                                "t": m.get("t", ""),
+                                "snippet": ("…" if pos > 30 else "") + snippet + "…",
+                            })
+            self.searchResults.emit(_dumps({"query": query, "hits": hits, "total": total}))
 
         @Slot(str, result=str)
         def exportSession(self, session_id: str) -> str:

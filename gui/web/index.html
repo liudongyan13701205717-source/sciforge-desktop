@@ -19,6 +19,10 @@
       <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M5 6h6M5 9h4"/></svg>课题</h2>
       <div id="projects" class="sb-list"></div>
       <button id="export-project-btn" class="tool-filter" style="margin-top:4px">⇩ 导出课题汇总</button>
+      <div id="project-dashboard" class="tool-filter" style="margin-top:4px" hidden>
+        <div id="dash-stats" style="display:flex;gap:8px;margin-bottom:4px"></div>
+        <div id="dash-bars"></div>
+      </div>
     </section>
     <section class="sb-section" id="literature-section">
       <h2>文献</h2>
@@ -50,6 +54,11 @@
           <input id="overlay-filter" class="overlay-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
           <div id="overlay-list" class="overlay-list"></div>
           <div id="overlay-hint" class="overlay-hint">↑↓/jk 移动 · 0-9 快选 · Tab 进表单 · Enter 选中 · Esc 取消</div>
+        </div>
+        <div id="search-overlay" class="overlay" hidden>
+          <input id="search-input" class="overlay-filter" type="text" placeholder="搜索全部会话…" spellcheck="false" autocomplete="off">
+          <div id="search-list" class="overlay-list"></div>
+          <div class="overlay-hint">Enter 搜索 · 点击结果跳转会话 · Esc 取消</div>
         </div>
         <div id="help-overlay" class="overlay" hidden>
           <div class="overlay-hint" style="margin:4px 8px">键位表</div>

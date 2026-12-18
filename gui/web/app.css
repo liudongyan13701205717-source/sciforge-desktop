@@ -660,3 +660,11 @@ body {
 
 /* T18-2 审稿流 */
 .review-result { background: var(--panel); border: 1px solid var(--border); padding: 6px 8px; overflow-x: auto; max-height: 200px; }
+
+/* T19-2 课题看板 */
+.dash-bar-row { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.dash-bar-label { flex: none; width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-size: 11px; }
+.dash-bar-track { flex: 1; height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+.dash-bar-fill { display: block; height: 100%; background: var(--accent); }
+.dash-bar-count { flex: none; color: var(--dim); font-size: 11px; }
+#dash-stats { flex-wrap: wrap; }

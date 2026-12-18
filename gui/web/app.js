@@ -236,6 +236,7 @@
     usage: null,            // {input, output} 最近 usage
     helpOpen: false,        // 帮助弹层开着
     reviewOpen: false,      // 审稿面板开着
+    searchOpen: false,      // 搜索弹层开着
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
     paper: null,            // 论文工作台当前学科
@@ -1280,6 +1281,56 @@
     actions.appendChild(cancelBtn);
   }
 
+  /* ── 跨会话搜索（T19-1）── */
+
+  function openSearchOverlay() {
+    closeOverlays();
+    composer.hidden = true;
+    var ov = document.getElementById('search-overlay');
+    ov.hidden = false;
+    var list = document.getElementById('search-list');
+    clear(list);
+    list.appendChild(el('div', 'tool-tree-empty', '输入关键词后回车搜索'));
+    state.searchOpen = true;
+    var f = document.getElementById('search-input');
+    f.value = '';
+    f.focus();
+  }
+
+  function runSearch() {
+    var q = (document.getElementById('search-input') || {}).value || '';
+    if (!q.trim() || !state.backend || !state.backend.searchAll) {
+      showStatus('● 演示模式 · 无后端可搜索', 'working');
+      return;
+    }
+    var list = document.getElementById('search-list');
+    clear(list);
+    list.appendChild(el('div', 'tool-tree-empty', '搜索中…'));
+    state.backend.searchAll(q.trim());
+  }
+
+  function onSearchResults(payload) {
+    var res = typeof payload === 'string' ? JSON.parse(payload) : payload;
+    var list = document.getElementById('search-list');
+    if (!list || !state.searchOpen) return;
+    clear(list);
+    list.appendChild(el('div', 'overlay-key', '命中 ' + (res.hits || []).length + ' / 共 ' + (res.total || 0) + ' 条'));
+    (res.hits || []).forEach(function (h) {
+      var row = el('div', 'overlay-item');
+      row.appendChild(el('span', 'tool-item-badge', h.t));
+      row.appendChild(el('span', 'overlay-name', h.snippet));
+      row.title = h.session_name || h.session_id;
+      row.addEventListener('click', function () {
+        closeOverlays();
+        if (state.backend && state.backend.loadSession) state.backend.loadSession(h.session_id);
+      });
+      list.appendChild(row);
+    });
+    if (!(res.hits || []).length) {
+      list.appendChild(el('div', 'overlay-empty', '无匹配结果'));
+    }
+  }
+
   function openHelpOverlay() {
     closeOverlays();
     composer.hidden = true;
@@ -1291,7 +1342,7 @@
       '⏎ 发送 · Shift+⏎ 换行',
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
-      '/ 命令（/theme /settings /tools /resume /new /paper /review）',
+      '/ 命令（/theme /settings /tools /resume /new /paper /review /search）',
       '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
@@ -1307,7 +1358,8 @@
     state.sessionOverlay = null;
     state.helpOpen = false;
     state.reviewOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel'].forEach(function (id) {
+    state.searchOpen = false;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -1389,6 +1441,44 @@
     if (!timeline.length) addNotice('课题暂无动态 · 发消息或跑工具后自动进入时间线');
     showStatus('● 课题 · ' + (doc.name || ''), 'ok');
     onProjects(state.projectsList || []);  // 重渲染列表以刷新高亮
+    renderDashboard(doc);                  // 统计看板（T19-2）
+  }
+
+  function renderDashboard(doc) {
+    var host = document.getElementById('project-dashboard');
+    if (!host) return;
+    var timeline = (doc && doc.data && doc.data.timeline) || [];
+    if (!timeline.length) { host.hidden = true; return; }
+    host.hidden = false;
+    var userCount = timeline.filter(function (m) { return m.t === 'user'; }).length;
+    var toolCount = timeline.filter(function (m) { return m.t === 'tool'; }).length;
+    var asstCount = timeline.filter(function (m) { return m.t === 'assistant'; }).length;
+    var stats = document.getElementById('dash-stats');
+    clear(stats);
+    stats.appendChild(el('span', 'tool-item-badge', '消息 ' + timeline.length));
+    stats.appendChild(el('span', 'tool-item-badge', '用户 ' + userCount));
+    stats.appendChild(el('span', 'tool-item-badge', '助手 ' + asstCount));
+    stats.appendChild(el('span', 'tool-item-badge', '工具 ' + toolCount));
+    var toolBy = {};
+    timeline.forEach(function (m) {
+      if (m.t === 'tool') toolBy[m.name || '(unknown)'] = (toolBy[m.name || '(unknown)'] || 0) + 1;
+    });
+    var names = Object.keys(toolBy).sort(function (a, b) { return toolBy[b] - toolBy[a]; }).slice(0, 8);
+    var max = names.length ? toolBy[names[0]] : 1;
+    var bars = document.getElementById('dash-bars');
+    clear(bars);
+    names.forEach(function (name) {
+      var row = el('div', 'dash-bar-row');
+      var label = el('span', 'dash-bar-label', name);
+      var track = el('span', 'dash-bar-track');
+      var bar = el('span', 'dash-bar-fill');
+      bar.style.width = Math.round(toolBy[name] * 100 / Math.max(max, 1)) + '%';
+      track.appendChild(bar);
+      row.appendChild(label);
+      row.appendChild(track);
+      row.appendChild(el('span', 'dash-bar-count', String(toolBy[name])));
+      bars.appendChild(row);
+    });
   }
 
   function newProjectFromUi() {
@@ -1708,7 +1798,7 @@
       openHelpOverlay();
       return;
     }
-    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen)) {
+    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen || state.searchOpen)) {
       closeOverlays();
       return;
     }
@@ -1761,6 +1851,7 @@
     if (cmd === 'tools') { openToolOverlay(); return; }
     if (cmd === 'resume') { openSessionOverlay(); return; }
     if (cmd === 'review') { openReviewPanel(); return; }
+    if (cmd === 'search' || cmd === 'find') { openSearchOverlay(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();
       if (!disc) { addNotice('/paper 需要学科名，如 /paper mathematics'); return; }
@@ -1846,6 +1937,10 @@
       state.overlay.index = 0;
       renderOverlay();
     });
+    var searchInput = document.getElementById('search-input');
+    if (searchInput) searchInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); runSearch(); }
+    });
     var sessFilter = document.getElementById('session-filter');
     if (sessFilter) sessFilter.addEventListener('input', function () {
       if (!state.sessionOverlay) return;
@@ -1869,6 +1964,7 @@
         backend.sessionLoaded.connect(onSessionLoaded);
         backend.projectsReady.connect(onProjects);
         backend.projectLoaded.connect(onProjectLoaded);
+        backend.searchResults.connect(onSearchResults);
         backend.appendEvent.connect(onEvent);
         backend.stateChanged.connect(onStateChanged);
         backend.bootstrap();

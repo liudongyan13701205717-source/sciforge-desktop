@@ -15,7 +15,7 @@ permissions:
 jobs:
   package-macos:
     name: Package macOS (.app/.dmg)
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 40
     steps:
       - name: 检出代码

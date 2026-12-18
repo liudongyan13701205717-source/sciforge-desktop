@@ -556,6 +556,16 @@
       row.appendChild(el('span', 'tool-item-badge' + (card.verified ? ' ok' : ' warn'),
         card.verified ? '已验证' : '未验证'));
       row.title = card.title;
+      var bibtex = el('span', 'tool-pin', 'BibTeX');
+      bibtex.title = '复制 BibTeX';
+      bibtex.addEventListener('click', function (e) {
+        e.stopPropagation();
+        copyText(litCardToBibtex(card), function (ok2) {
+          bibtex.textContent = ok2 ? '已复制' : '失败';
+          setTimeout(function () { bibtex.textContent = 'BibTeX'; }, 1200);
+        });
+      });
+      row.appendChild(bibtex);
       var del = el('span', 'tool-pin', '✕');
       del.title = '删除卡片';
       del.addEventListener('click', function (e) {
@@ -567,6 +577,18 @@
       row.appendChild(del);
       host.appendChild(row);
     });
+  }
+
+  function litCardToBibtex(card) {
+    /* 最小合法条目：title + doi/howpublished 兜底；缺字段不空缺 */
+    var key = 'sciforge' + (card.doi || String(card.ts || '')).replace(/[^a-zA-Z0-9]/g, '');
+    var lines = ['@misc{' + key + ','];
+    lines.push('  title = {' + (card.title || '未命名') + '},');
+    if (card.doi) lines.push('  doi = {' + card.doi + '},');
+    lines.push('  howpublished = {sciforge 文献卡片库（' + (card.verified ? '已验证' : '未验证') + '）},');
+    lines.push('  year = {' + new Date(card.ts || Date.now()).getFullYear() + '}');
+    lines.push('}');
+    return lines.join('\n');
   }
 
   function addLitCard(meta) {

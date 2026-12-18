@@ -282,3 +282,53 @@ jobs:
                   )
           sys.exit(0)
           PY
+
+  # T20 Task 3：macOS 打包（每次 push 产出 .app/.dmg artifact）
+  package-macos:
+    name: Package macOS (.app/.dmg)
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v7
+
+      - name: 安装 Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: 安装 uv 与依赖
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv venv .venv --python 3.12
+          uv pip install -e ".[dev]" pyinstaller
+
+      - name: PyInstaller 打包
+        run: |
+          .venv/bin/python scripts/build_pyinstaller.py --dist dist
+
+      - name: 冒烟（启动 6 秒存活）
+        run: |
+          ./dist/sciforge-desktop/sciforge-desktop gui &
+          APP_PID=$!
+          sleep 6
+          if kill -0 $APP_PID 2>/dev/null; then
+            echo "SMOKE OK: alive"
+            kill $APP_PID 2>/dev/null || true
+          else
+            echo "SMOKE FAIL: exited"
+            exit 1
+          fi
+
+      - name: 打 .dmg
+        run: |
+          mkdir -p dist/dmg
+          hdiutil create -volname sciforge-desktop -srcfolder dist/sciforge-desktop -ov -format UDZO dist/dmg/sciforge-desktop.dmg
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sciforge-desktop-macos
+          path: dist/dmg/*.dmg
+          retention-days: 14

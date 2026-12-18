@@ -10,5 +10,7 @@ CI 每次 push 到 main 都会跑 `package-macos` job（macos-14 runner）：
 
 已知限制：
 - artifact 未签名/未公证，首次打开需右键 → 打开（绕过 Gatekeeper）
-- Lean 工具链不在 dmg 内（2GB 太大）；lean_check 走降级提示，后续版本加「首次使用自动下载」
-- macOS 上 Lean 的最小集结构可能不同（未在 mac 上实测）
+- Lean 工具链不在 dmg 内（2GB 太大）；lean_check 走降级提示。方案：首次使用时由 AI 助手
+  按 packaging/MCP_INSTALL_PROMPT.md 第 5 节自动下载安装（跨平台步骤已写明），
+  或后续版本做「一键下载 Lean 最小集」按钮（下载到 ~/.sciforge-desktop/toolchains/，
+  find_lean 已支持该标记文件发现）

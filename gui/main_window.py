@@ -11,7 +11,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-WEB_DIR = Path(__file__).resolve().parent / "web"
+def _resource_root() -> Path:
+    """冻结态=可执行目录（_internal 上层）；开发态=仓库根 gui/。"""
+    import sys
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent / "gui"
+    return Path(__file__).resolve().parent
+
+
+WEB_DIR = _resource_root() / "web"
 
 
 def _create_main_window_class() -> type:

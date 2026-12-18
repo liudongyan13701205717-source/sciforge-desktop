@@ -23,7 +23,15 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from gui import tool_impls_gen as impls
 
-DEFAULT_MANIFEST = REPO_ROOT / "gui" / "web" / "tools_manifest.json"
+
+def _resource_root() -> Path:
+    """资源根：开发态=仓库根；PyInstaller 冻结态=可执行文件所在目录（_internal 上层）。"""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return REPO_ROOT
+
+
+DEFAULT_MANIFEST = _resource_root() / "gui" / "web" / "tools_manifest.json"
 
 _PY_TYPES: dict[str, tuple[type, ...]] = {
     "str": (str,),

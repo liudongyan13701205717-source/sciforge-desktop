@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 def _resource_root() -> Path:
-    """冻结态=可执行目录（_internal 上层）；开发态=仓库根 gui/。"""
+    """冻结态=exe 同级的 _internal（PyInstaller add-data 落点）；开发态=gui/。"""
     import sys
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent / "gui"
+        return Path(sys.executable).resolve().parent / "_internal" / "gui"
     return Path(__file__).resolve().parent
 
 

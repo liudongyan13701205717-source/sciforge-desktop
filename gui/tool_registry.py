@@ -25,9 +25,9 @@ from gui import tool_impls_gen as impls
 
 
 def _resource_root() -> Path:
-    """资源根：开发态=仓库根；PyInstaller 冻结态=可执行文件所在目录（_internal 上层）。"""
+    """资源根：开发态=仓库根；冻结态=exe 同级的 _internal（add-data 落点）。"""
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
+        return Path(sys.executable).resolve().parent / "_internal"
     return REPO_ROOT
 
 

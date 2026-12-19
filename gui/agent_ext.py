@@ -188,6 +188,43 @@ def skill_read(name: str) -> dict[str, Any]:
     return {"ok": True, "name": str(name or "").strip(), "path": str(p), "content": text}
 
 
+_TODO_PATH = _ROOT_DIR / "todo.json"
+
+
+def todo_write(items: list) -> dict[str, Any]:
+    """写会话任务清单：[{content, status: pending|in_progress|done}]。"""
+    clean = []
+    for it in items or []:
+        if not isinstance(it, dict) or not str(it.get("content", "")).strip():
+            continue
+        st = str(it.get("status", "pending"))
+        clean.append({"content": str(it["content"])[:200], "status":
+                      st if st in ("pending", "in_progress", "done") else "pending"})
+    try:
+        _TODO_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _TODO_PATH.write_text(json.dumps(clean, ensure_ascii=False, indent=1),
+                              encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "count": len(clean), "items": clean}
+
+
+def todo_read() -> dict[str, Any]:
+    """读会话任务清单。"""
+    try:
+        items = json.loads(_TODO_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        items = []
+    return {"ok": True, "count": len(items), "items": items if isinstance(items, list) else []}
+
+
+def question(question: str = "") -> dict[str, Any]:
+    """向用户提问并等待回答（bridge 拦截真实现；直调兜底）。"""
+    if not str(question or "").strip():
+        return {"ok": False, "error": "question 为空"}
+    return {"ok": False, "error": "question 须经理 agent 循环（bridge 拦截）"}
+
+
 def subagent(prompt: str = "") -> dict[str, Any]:
     """受限子任务（bridge._run_subagent 拦截实现；此处仅为直调兜底）。"""
     if not str(prompt or "").strip():
@@ -249,6 +286,26 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
         "params": [{"name": "name", "type": "str", "required": True, "default": None,
                     "desc": "Skill 名。"}],
         "needs_approval": True,
+    },
+    {
+        "name": "todo_write", "group": "Agent 基建",
+        "summary": "写会话任务清单（[{content, status}]，持久到 ~/.sciforge-desktop/todo.json）。",
+        "params": [{"name": "items", "type": "list", "required": True, "default": None,
+                    "desc": "任务数组 [{content, status: pending|in_progress|done}]。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "todo_read", "group": "Agent 基建",
+        "summary": "读会话任务清单。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "question", "group": "Agent 基建",
+        "summary": "向用户提问并等待文本回答（UI 弹出表单，回答回注给 agent）。",
+        "params": [{"name": "question", "type": "str", "required": True, "default": None,
+                    "desc": "要问用户的问题（含选项说明）。"}],
+        "needs_approval": False,
     },
     {
         "name": "subagent", "group": "Agent 基建",

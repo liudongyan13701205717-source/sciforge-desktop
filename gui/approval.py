@@ -46,6 +46,26 @@ class ApprovalGate:
                 self._session_allowed.add(name)
         state["event"].set()
 
+    def request_answer(self, call_id: str) -> str:
+        """T28-B2：阻塞等待用户对 question 的文本回答（空串=跳过）。"""
+        ev = threading.Event()
+        with self._lock:
+            self._answers = getattr(self, "_answers", {})
+            self._answers[call_id] = {"event": ev, "text": ""}
+        ev.wait()
+        with self._lock:
+            st = self._answers.pop(call_id, {"text": ""})
+        return str(st.get("text", ""))
+
+    def save_answer(self, call_id: str, text: str) -> None:
+        """回填用户回答；未知 call_id 忽略。"""
+        with self._lock:
+            st = getattr(self, "_answers", {}).get(call_id)
+            if st is None:
+                return
+            st["text"] = text
+        st["event"].set()
+
     def reset_session(self) -> None:
         """会话切换：清空「本会话都允许」记忆（阻塞中的裁决不受影响）。"""
         with self._lock:

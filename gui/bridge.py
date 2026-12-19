@@ -270,6 +270,8 @@ def _create_backend_class() -> type:
             """
             if name == "subagent":
                 return self._run_subagent(args)
+            if name == "question":
+                return self._run_question(args)
             call_id = self._last_call_id or f"call-{name}-{int(time.time() * 1000)}"
             entry = tool_registry.tool_entry(name)
             if entry is not None and entry.get("needs_approval"):
@@ -307,6 +309,19 @@ def _create_backend_class() -> type:
                 result=res.get("result") if ok else res.get("error"),
             ))
             return res
+
+        def _run_question(self, args: dict) -> dict:
+            """T28-B2：question——弹 UI 表单，阻塞等用户文本回答。"""
+            q = str((args or {}).get("question") or "").strip()
+            if not q:
+                return {"ok": False, "error": "question 为空"}
+            call_id = f"q-{int(time.time() * 1000)}"
+            self.emit_event({"kind": "question", "call_id": call_id, "text": q})
+            answer = self._gate.request_answer(call_id)
+            self.emit_event({"kind": "tool_status", "name": "question",
+                             "status": "✓ 用户已回答" if answer else "✗ 已跳过"})
+            return {"ok": bool(answer), "result": {"answer": answer},
+                    **({} if answer else {"error": "用户未回答"})}
 
         def _run_subagent(self, args: dict) -> dict:
             """T25-3：subagent——受限子回合（只读科研工具，无嵌套 subagent）。"""
@@ -399,6 +414,11 @@ def _create_backend_class() -> type:
                 return str(out)
             except OSError as e:
                 return f"ERR: {e}"
+
+        @Slot(str, str)
+        def answerQuestion(self, call_id: str, text: str) -> None:
+            """T28-B2：question 表单回填用户回答。"""
+            self._gate.save_answer(call_id, str(text or "").strip())
 
         @Slot(str, bool, bool)
         def approve(self, call_id: str, ok: bool, always: bool = False) -> None:

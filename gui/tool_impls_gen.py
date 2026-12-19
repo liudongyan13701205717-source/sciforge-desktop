@@ -1,8 +1,8 @@
-"""工具实现（100 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（116 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ cab79aa7be6d910914348f4a016a9929f21bebf4
-生成日期：2026-12-19T11:00:05Z
+源：sciforge/sciforge/server.py @ 2a4a17116d077704f6f9f4854f2d51b518341078
+生成日期：2026-12-19T11:37:47Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1529,6 +1529,232 @@ def lit_merge(cards: list) -> dict:
     from core.workbench import archive as _impl
 
     return _impl.lit_merge(cards)
+
+
+def research_pipeline(topic: str, corpus: dict = None) -> dict:
+    """开题编排：topic + 本地语料 → 研究简报（代表文献/年份覆盖/缺口/建议工具链）。
+
+    Args:
+        topic: 研究主题。
+        corpus: {lit_cards: [...], notes: [str]}（可选）。
+
+    Returns:
+        dict：{ok, brief: {topic, top_papers, gaps, suggested_tools, ...}}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.research_pipeline(topic, corpus)
+
+
+def citation_extract(text: str) -> dict:
+    """从论文文本的 References 段提取结构化引文（[n] 编号行）。
+
+    Args:
+        text: 论文全文或 References 段（PDF 复制粘贴即可）。
+
+    Returns:
+        dict：{ok, count, duplicates, cards: [{key, title, year, raw}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.citation_extract(text)
+
+
+def text_overlap(a: str, b: str) -> dict:
+    """两段文本重合检测：3-gram Jaccard/Dice + 公共片段（自查重复率/审稿比对）。
+
+    Args:
+        a: 文本 A。
+        b: 文本 B。
+
+    Returns:
+        dict：{ok, jaccard, dice, shared_grams, level}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.text_overlap(a, b)
+
+
+def gantt_plan(tasks: list, start: str = "") -> dict:
+    """研究排期：任务/里程碑 → 甘特网格（周刻度，串行铺排）。
+
+    Args:
+        tasks: [{name, weeks, milestone?}]。
+        start: 起始日 YYYY-MM-DD（默认今天）。
+
+    Returns:
+        dict：{ok, total_weeks, tasks: [{name, start_week, weeks, start, end, milestone}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.gantt_plan(tasks, start=start)
+
+
+def hypothesis_list() -> dict:
+    """列出全部科研假设及其证据与状态。"""
+    from core.workbench import lab as _impl
+
+    return _impl.hypothesis_list()
+
+
+def hypothesis_update(hid: str, statement: str = "", status: str = "",
+                      evidence: str = "") -> dict:
+    """登记/更新科研假设（status ∈ proposed/testing/supported/refuted，证据追加）。
+
+    Args:
+        hid: 假设 ID（如 H1）。
+        statement: 假设陈述（新登记时必填）。
+        status: 状态（可选）。
+        evidence: 追加的证据描述（可选）。
+
+    Returns:
+        dict：{ok, hypothesis, count}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.hypothesis_update(hid, statement=statement, status=status,
+                                   evidence=evidence)
+
+
+def data_profile(csv_text: str) -> dict:
+    """CSV 数据体检：列类型/缺失率/数值摘要/恒定列警告。
+
+    Args:
+        csv_text: CSV 文本（含表头）。
+
+    Returns:
+        dict：{ok, rows, columns, profile: [{column, type, missing, mean...}], warnings}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.data_profile(csv_text)
+
+
+def experiment_log(name: str, params: dict = None, result: str = "",
+                   metrics: dict = None) -> dict:
+    """登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。
+
+    Args:
+        name: 实验名。
+        params: 参数 dict（可选）。
+        result: 结论一句话（可选）。
+        metrics: 指标 dict（可选）。
+
+    Returns:
+        dict：{ok, experiment}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.experiment_log(name, params=params, result=result, metrics=metrics)
+
+
+def experiment_list(name: str = "") -> dict:
+    """实验台账列表（可按实验名过滤，最近 50 条）。"""
+    from core.workbench import lab as _impl
+
+    return _impl.experiment_list(name)
+
+
+def df_to_latex(csv_text: str, caption: str = "", label: str = "") -> dict:
+    """CSV → LaTeX booktabs 表格（论文表格一键生成）。
+
+    Args:
+        csv_text: CSV 文本（首行表头）。
+        caption: 表题（可选）。
+        label: LaTeX label（可选）。
+
+    Returns:
+        dict：{ok, latex, rows, columns}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.df_to_latex(csv_text, caption=caption, label=label)
+
+
+def email_draft(kind: str, title: str = "", venue: str = "", context: str = "",
+                name: str = "") -> dict:
+    """学术邮件草稿骨架：submission（投稿信）/ rebuttal（回复审稿）/ collaboration（合作邀约）。
+
+    Args:
+        kind: 邮件类型。
+        title: 论文题目/方向（可选）。
+        venue: 期刊或会议（可选）。
+        context: 背景说明（可选）。
+        name: 署名（可选）。
+
+    Returns:
+        dict：{ok, kind, subject, body}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.email_draft(kind, title=title, venue=venue, context=context, name=name)
+
+
+def abstract_check(abstract: str, word_limit: int = 250) -> dict:
+    """摘要体检：字数/超长句/被动语态/贡献陈述缺失检查。
+
+    Args:
+        abstract: 摘要文本。
+        word_limit: 字数上限，默认 250。
+
+    Returns:
+        dict：{ok, words, limit, sentences, passive_count, issues: [...]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.abstract_check(abstract, word_limit=word_limit)
+
+
+def deadline_add(venue: str, deadline: str, note: str = "") -> dict:
+    """登记投稿截止日（YYYY-MM-DD），返回含倒计时的完整清单。
+
+    Args:
+        venue: 期刊/会议名。
+        deadline: 截止日。
+        note: 备注（可选）。
+
+    Returns:
+        dict：{ok, deadlines: [{venue, deadline, days_left}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.deadline_add(venue, deadline, note=note)
+
+
+def deadline_list() -> dict:
+    """截稿日清单（按剩余天数排序，含 today）。"""
+    from core.workbench import lab as _impl
+
+    return _impl.deadline_list()
+
+
+def arxiv_search(query: str, limit: int = 5) -> dict:
+    """arXiv 官方 API 检索（免费无 key；需真实网络）。
+
+    Args:
+        query: 检索词。
+        limit: 结果上限 1-20，默认 5。
+
+    Returns:
+        dict：{ok, results: [{title, url, year, authors, abstract}]} 或网络错误。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.arxiv_search(query, limit=limit)
+
+
+def zotero_local(limit: int = 20) -> dict:
+    """连接本机 Zotero 桌面客户端（localhost:23119）拉取最近文献条目。
+
+    Args:
+        limit: 条目上限 1-100，默认 20。
+
+    Returns:
+        dict：{ok, cards: [...]} 或不可达错误（需 Zotero 开启 Local API）。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.zotero_local(limit=limit)
 
 
 def research_templates() -> dict:

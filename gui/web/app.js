@@ -453,6 +453,39 @@
     scrollBottom();
   }
 
+  function handleQuestion(ev) {
+    if (ev.kind !== 'question') return;
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('lab-panel');
+    form.hidden = false;
+    state.labOpen = true;
+    document.getElementById('lab-title').textContent = 'Agent 提问';
+    var body = document.getElementById('lab-body');
+    var result = document.getElementById('lab-result');
+    var actions = document.getElementById('lab-actions');
+    clear(body); clear(result); clear(actions);
+    body.appendChild(el('div', 'form-label', ev.text || ''));
+    var inp = el('input', 'tool-filter');
+    inp.placeholder = '你的回答…';
+    body.appendChild(inp);
+    var send = el('button', 'form-run', '⏎ 回答');
+    send.type = 'button';
+    send.addEventListener('click', function () {
+      var v = inp.value.trim();
+      closeOverlays();
+      if (state.backend && state.backend.answerQuestion) {
+        state.backend.answerQuestion(ev.call_id || '', v);
+      }
+      showStatus(v ? '● 已回答' : '● 已跳过', v ? 'ok' : 'working');
+    });
+    actions.appendChild(send);
+    inp.focus();
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); send.click(); }
+    });
+  }
+
   var cardById = {};  // T25-2：id → 卡片元素（原地更新 running→done）
   var skillCacheFetched = false;
 
@@ -1341,6 +1374,247 @@
     x.send();
   }
 
+  /* ── T28：lab-panel 通用科研面板（/data /plan /exp /hypo /dead /help）── */
+  function openLabPanel(title, build) {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('lab-panel');
+    form.hidden = false;
+    state.labOpen = true;
+    document.getElementById('lab-title').textContent = title;
+    var body = document.getElementById('lab-body');
+    var result = document.getElementById('lab-result');
+    var actions = document.getElementById('lab-actions');
+    clear(body); clear(result); clear(actions);
+    build(body, result, actions);
+    var closeBtn = el('button', 'form-cancel', 'Esc 关闭');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(closeBtn);
+  }
+
+  function labRun(tool, args, runBtn) {
+    if (!(state.backend && state.backend.runTool)) {
+      showStatus('● 演示模式无法调用 ' + tool, 'working');
+      return;
+    }
+    if (runBtn) { runBtn.disabled = true; runBtn.textContent = '计算中…'; }
+    state.labPendingTool = tool;
+    state.backend.runTool(tool, JSON.stringify(args));
+  }
+
+  function handleLabTool(ev) {
+    if (ev.name !== state.labPendingTool) {
+      if (ev.name === 'deadline_list' && ev.ok) state.deadlines = ev.result.deadlines || [];
+      return;
+    }
+    state.labPendingTool = null;
+    var result = document.getElementById('lab-result');
+    var runBtn = document.querySelector('#lab-actions .form-run');
+    if (runBtn) { runBtn.disabled = false; runBtn.textContent = '运行'; }
+    if (!result) return;
+    clear(result);
+    if (!ev.ok) {
+      result.appendChild(el('div', 'sb-empty', '✗ ' + (ev.error || '失败')));
+      return;
+    }
+    var r = ev.result || {};
+    if (ev.name === 'data_profile') {
+      var tbl = el('table', 'lab-table');
+      var hr = el('tr');
+      ['列', '类型', '缺失', '缺失%', 'min', 'max', 'mean', '备注'].forEach(function (h) {
+        hr.appendChild(el('th', null, h));
+      });
+      tbl.appendChild(hr);
+      (r.profile || []).forEach(function (c) {
+        var tr = el('tr');
+        [c.column, c.type, c.missing, c.missing_pct,
+         c.min !== undefined ? c.min : '', c.max !== undefined ? c.max : '',
+         c.mean !== undefined ? c.mean : '', c.warning || ''].forEach(function (v) {
+          tr.appendChild(el('td', null, String(v)));
+        });
+        tbl.appendChild(tr);
+      });
+      result.appendChild(el('div', 'form-label', r.rows + ' 行 × ' + r.columns + ' 列'));
+      result.appendChild(tbl);
+    } else if (ev.name === 'gantt_plan') {
+      var total = r.total_weeks || 1;
+      (r.tasks || []).forEach(function (t) {
+        var row = el('div', 'lane-row');
+        row.appendChild(el('span', 'lane-label', (t.milestone ? '◆ ' : '') + t.name));
+        var pad = el('span', 'lane-cell');
+        var bar = el('span', 'lane-bar');
+        bar.style.marginLeft = (t.start_week / total * 100) + '%';
+        bar.style.width = Math.max(6, t.weeks / total * 100) + '%';
+        bar.style.height = '12px';
+        pad.appendChild(bar);
+        row.appendChild(pad);
+        row.appendChild(el('span', 'overlay-key', t.start + '→' + t.end));
+        result.appendChild(row);
+      });
+      result.appendChild(el('div', 'sb-empty', '共 ' + total + ' 周（自 ' + r.start + '）'));
+    } else if (ev.name === 'experiment_list') {
+      (r.experiments || []).forEach(function (e) {
+        result.appendChild(el('div', 'overlay-item',
+          (e.name || '') + ' · ' + JSON.stringify(e.metrics || {}) + ' · ' + (e.at || '')));
+      });
+      if (!(r.experiments || []).length) result.appendChild(el('div', 'sb-empty', '台账为空'));
+    } else if (ev.name === 'hypothesis_list') {
+      var colors = { proposed: '', testing: 'ok', supported: 'ok', refuted: 'warn' };
+      (r.hypotheses || []).forEach(function (h) {
+        result.appendChild(el('div', 'overlay-item',
+          '[' + h.status + '] ' + h.id + ' ' + (h.statement || '') +
+          '（证据 ' + (h.evidence || []).length + ' 条）'));
+      });
+      if (!(r.hypotheses || []).length) result.appendChild(el('div', 'sb-empty', '尚无假设'));
+    } else if (ev.name === 'deadline_list') {
+      state.deadlines = r.deadlines || [];
+      (r.deadlines || []).forEach(function (d) {
+        result.appendChild(el('div', 'overlay-item',
+          d.venue + ' · ' + d.deadline + ' · 剩 ' + d.days_left + ' 天' + (d.note ? ' · ' + d.note : '')));
+      });
+      if (!(r.deadlines || []).length) result.appendChild(el('div', 'sb-empty', '无截稿日'));
+    } else if (ev.name === 'project_report') {
+      result.appendChild(el('div', 'form-label', '报告已生成' + (r.path ? '：' + r.path : '')));
+      var pre = el('pre', 'review-result');
+      pre.textContent = (r.markdown || '').slice(0, 1500);
+      result.appendChild(pre);
+    }
+  }
+
+  function openDataPanel() {
+    openLabPanel('数据体检（CSV）', function (body, result, actions) {
+      var ta = document.createElement('textarea');
+      ta.className = 'form-json';
+      ta.rows = 6;
+      ta.placeholder = '粘贴 CSV（首行表头）…';
+      body.appendChild(ta);
+      var run = el('button', 'form-run', '运行');
+      run.type = 'button';
+      run.addEventListener('click', function () {
+        labRun('data_profile', { csv_text: ta.value }, run);
+      });
+      actions.appendChild(run);
+    });
+  }
+
+  function openPlanPanel() {
+    openLabPanel('研究排期（每行：名称|周数|milestone）', function (body, result, actions) {
+      var ta = document.createElement('textarea');
+      ta.className = 'form-json';
+      ta.rows = 5;
+      ta.placeholder = '文献综述|3\n方法实现|6|milestone\n写作|2';
+      ta.value = (state._planDraft || '');
+      body.appendChild(ta);
+      var run = el('button', 'form-run', '运行');
+      run.type = 'button';
+      run.addEventListener('click', function () {
+        var tasks = ta.value.split('\n').map(function (ln) {
+          var p = ln.split('|').map(function (x) { return x.trim(); });
+          if (!p[0]) return null;
+          return { name: p[0], weeks: parseInt(p[1] || '1', 10) || 1,
+                   milestone: /mile/i.test(p[2] || '') };
+        }).filter(Boolean);
+        state._planDraft = ta.value;
+        labRun('gantt_plan', { tasks: tasks }, run);
+      });
+      actions.appendChild(run);
+    });
+  }
+
+  function openExpPanel() {
+    openLabPanel('实验台账', function (body, result, actions) {
+      var nameIn = el('input', 'tool-filter');
+      nameIn.placeholder = '实验名…';
+      var resIn = el('input', 'tool-filter');
+      resIn.placeholder = '结论一句话…';
+      var logBtn = el('button', 'form-run', '登记');
+      logBtn.type = 'button';
+      logBtn.addEventListener('click', function () {
+        labRun('experiment_log', { name: nameIn.value, result: resIn.value }, logBtn);
+      });
+      var listBtn = el('button', 'form-run', '刷新列表');
+      listBtn.type = 'button';
+      listBtn.addEventListener('click', function () {
+        labRun('experiment_list', {}, listBtn);
+      });
+      body.appendChild(nameIn); body.appendChild(resIn);
+      actions.appendChild(logBtn); actions.appendChild(listBtn);
+    });
+    if (state.backend && state.backend.runTool) {
+      state.labPendingTool = 'experiment_list';
+      state.backend.runTool('experiment_list', JSON.stringify({}));
+    }
+  }
+
+  function openHypoPanel() {
+    openLabPanel('假设追踪', function (body, result, actions) {
+      var hid = el('input', 'tool-filter');
+      hid.placeholder = 'ID（如 H1）';
+      hid.style.maxWidth = '80px';
+      var st = el('input', 'tool-filter');
+      st.placeholder = '陈述…';
+      var addBtn = el('button', 'form-run', '登记/更新');
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', function () {
+        labRun('hypothesis_update', { hid: hid.value, statement: st.value }, addBtn);
+      });
+      var listBtn = el('button', 'form-run', '刷新');
+      listBtn.type = 'button';
+      listBtn.addEventListener('click', function () {
+        labRun('hypothesis_list', {}, listBtn);
+      });
+      body.appendChild(hid); body.appendChild(st);
+      actions.appendChild(addBtn); actions.appendChild(listBtn);
+    });
+    if (state.backend && state.backend.runTool) {
+      state.labPendingTool = 'hypothesis_list';
+      state.backend.runTool('hypothesis_list', JSON.stringify({}));
+    }
+  }
+
+  function openDeadPanel() {
+    openLabPanel('截稿日倒计时', function (body, result, actions) {
+      var venue = el('input', 'tool-filter');
+      venue.placeholder = '期刊/会议…';
+      var dl = el('input', 'tool-filter');
+      dl.placeholder = 'YYYY-MM-DD';
+      var addBtn = el('button', 'form-run', '登记');
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', function () {
+        labRun('deadline_add', { venue: venue.value, deadline: dl.value }, addBtn);
+      });
+      var listBtn = el('button', 'form-run', '刷新');
+      listBtn.type = 'button';
+      listBtn.addEventListener('click', function () {
+        labRun('deadline_list', {}, listBtn);
+      });
+      body.appendChild(venue); body.appendChild(dl);
+      actions.appendChild(addBtn); actions.appendChild(listBtn);
+    });
+    if (state.backend && state.backend.runTool) {
+      state.labPendingTool = 'deadline_list';
+      state.backend.runTool('deadline_list', JSON.stringify({}));
+    }
+  }
+
+  function openHelpPanel() {
+    openLabPanel('快捷键与命令', function (body) {
+      [['⌃K', '会话/课题/Skill/动作 快速切换'], ['⌃⇧F', '跨会话搜索'],
+       ['@', '工具树'], ['⌃J', '主题切换'], ['⌃T', '主题'], ['⌘⏎', '表单运行'],
+       ['Esc', '关闭/取消'], ['审批弹窗 y/a/n', '允许 / 本会话都允许 / 拒绝'],
+       ['/home', '工作台总览'], ['/data /plan /exp /hypo /dead', '科研面板'],
+       ['/review /latex /templates /paper', '论文工具'],
+       ['/theme /settings /tools /resume /new /search', '系统命令']]
+        .forEach(function (kv) {
+          var row = el('div', 'overlay-item');
+          row.appendChild(el('span', 'overlay-key', kv[0]));
+          row.appendChild(el('span', 'overlay-name', kv[1]));
+          body.appendChild(row);
+        });
+    });
+  }
+
   function openHomePanel() {
     closeOverlays();
     composer.hidden = true;
@@ -1420,6 +1694,24 @@
     archSec.appendChild(inp);
     archSec.appendChild(out);
     body.appendChild(archSec);
+    // 截稿倒计时（最近 3 条）
+    var dlSec = mkSection('截稿倒计时');
+    var dls = (state.deadlines || []).slice(0, 3);
+    if (!dls.length) dlSec.appendChild(el('div', 'sb-empty', '暂无 · /dead 登记'));
+    dls.forEach(function (d) {
+      dlSec.appendChild(el('div', 'overlay-item',
+        d.venue + ' · 剩 ' + d.days_left + ' 天'));
+    });
+    body.appendChild(dlSec);
+    // 结题报告（需当前课题文档）
+    if (state.currentProjectDoc && state.backend && state.backend.runTool) {
+      var repBtn = el('button', 'form-run', '生成结题报告（project_report）');
+      repBtn.type = 'button';
+      repBtn.addEventListener('click', function () {
+        labRun('project_report', { project: state.currentProjectDoc }, repBtn);
+      });
+      body.appendChild(repBtn);
+    }
     // 快捷入口
     var actions = document.getElementById('home-actions');
     clear(actions);
@@ -1438,6 +1730,9 @@
     closeBtn.type = 'button';
     closeBtn.addEventListener('click', closeOverlays);
     actions.appendChild(closeBtn);
+    if (state.backend && state.backend.runTool) {
+      state.backend.runTool('deadline_list', JSON.stringify({}));
+    }
     showStatus('● 工作台总览', 'ok');
   }
 
@@ -1970,8 +2265,9 @@
     state.reviewOpen = false;
     state.searchOpen = false;
     state.latexOpen = false;
+    state.labOpen = false;
     state.templatesOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay', 'latex-panel', 'templates-panel'].forEach(function (id) {
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay', 'latex-panel', 'templates-panel', 'home-panel', 'lab-panel'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -2050,6 +2346,7 @@
   function onProjectLoaded(json) {
     var doc = _parse(json);
     state.currentProject = doc && doc.project_id ? doc.project_id : null;
+    state.currentProjectDoc = doc || null;  // T28：home 结题报告数据源
     clear(chat); closeTurn();
     var timeline = (doc && doc.data && doc.data.timeline) || [];
     timeline.forEach(function (m) {
@@ -2275,10 +2572,15 @@
         handleToolCardForLit(ev);
         handleToolCardForAlign(ev);
         handleSkillCache(ev);
+        handleLabTool(ev);
+        handleQuestion(ev);
         handleToolCardForReview(ev);
         break;
       case 'approval':
         openApprovalForm({ name: ev.name || '', needs_approval: true }, {}, ev.call_id || '');
+        break;
+      case 'question':
+        handleQuestion(ev);
         break;
       case 'paper_panel':
         openPaperPanelView(ev);
@@ -2542,6 +2844,7 @@
   }
 
   function onGlobalKey(e) {
+    if (state.labOpen) { if (e.key === 'Escape') { closeOverlays(); e.preventDefault(); } return; }
     if (state.overlay) { onOverlayKey(e); return; }
     if (state.sessionOverlay) { onSessionOverlayKey(e); return; }
     if (state.form) { onFormKey(e); return; }
@@ -2619,6 +2922,12 @@
     if (cmd === 'latex' || cmd === 'tex') { openLatexPanel(); return; }
     if (cmd === 'templates' || cmd === 'tpl') { openTemplatesPanel(); return; }
     if (cmd === 'home' || cmd === 'dashboard') { openHomePanel(); return; }
+    if (cmd === 'data') { openDataPanel(); return; }
+    if (cmd === 'plan' || cmd === 'gantt') { openPlanPanel(); return; }
+    if (cmd === 'exp' || cmd === 'experiments') { openExpPanel(); return; }
+    if (cmd === 'hypo' || cmd === 'hypotheses') { openHypoPanel(); return; }
+    if (cmd === 'dead' || cmd === 'deadlines') { openDeadPanel(); return; }
+    if (cmd === 'help' || cmd === '?') { openHelpPanel(); return; }
     if (cmd === 'search' || cmd === 'find') { openSearchOverlay(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();

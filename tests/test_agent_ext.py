@@ -73,14 +73,16 @@ def test_skill_install_list_read(ext_home):
 
 def test_registry_injects_desktop_tools():
     m = tr._manifest()
-    assert m["count"] == 106  # 100 core + 6 桌面专有
+    assert m["count"] == 125  # 116 core + 9 桌面专有
     infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
-    assert len(infra) == 6
+    assert len(infra) == 9
     assert all(t["source_commit"] == "desktop-local" for t in infra)
     approval = {t["name"]: t["needs_approval"] for t in infra}
     assert approval == {"mcp_server_install": True, "mcp_server_list": False,
                         "mcp_server_remove": True, "skill_install": True,
-                        "skill_remove": True, "subagent": False}
+                        "skill_remove": True, "subagent": False,
+                        "todo_write": False, "todo_read": False, "question": False}
+    assert len(infra) == 9
     names = {t["name"] for t in infra}
     assert "skill_list" not in names and "skill_read" not in names  # 已升 core
 
@@ -115,3 +117,32 @@ def test_write_edit_shell_need_approval_in_manifest():
     for name in ("write", "edit", "shell"):
         entry = tr.tool_entry(name)
         assert entry is not None and entry["needs_approval"] is True, name
+
+
+def test_question_gate_roundtrip():
+    """T28-B2：request_answer 阻塞等回答，save_answer 回填。"""
+    import threading
+    import time
+
+    from gui.approval import ApprovalGate
+
+    gate = ApprovalGate()
+    out = []
+
+    def ask():
+        out.append(gate.request_answer("q1"))
+
+    t = threading.Thread(target=ask)
+    t.start()
+    time.sleep(0.05)
+    gate.save_answer("q1", "用 ResNet50")
+    t.join()
+    assert out == ["用 ResNet50"]
+    # 跳过（空回答）
+    out2 = []
+    t2 = threading.Thread(target=lambda: out2.append(gate.request_answer("q2")))
+    t2.start()
+    time.sleep(0.05)
+    gate.save_answer("q2", "")
+    t2.join()
+    assert out2 == [""]

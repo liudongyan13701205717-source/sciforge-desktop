@@ -729,3 +729,11 @@ body {
 
 #lit-tools .tool-filter { min-width: 0; flex: 1; }
 #lit-sort-btn.sel { color: var(--accent, #7aa2f7); border-color: var(--accent, #7aa2f7); }
+
+/* ── T28：lab 面板表格 / 提问表单 ── */
+.lab-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.lab-table th, .lab-table td { border: 1px solid var(--border, rgba(128,128,128,0.3));
+  padding: 2px 6px; text-align: left; }
+.lab-table th { background: var(--accent-soft, rgba(122,162,247,0.12)); }
+#lab-result { margin-top: 6px; border-top: 1px dashed var(--border, rgba(128,128,128,0.3));
+  padding-top: 6px; }

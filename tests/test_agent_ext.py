@@ -73,7 +73,7 @@ def test_skill_install_list_read(ext_home):
 
 def test_registry_injects_desktop_tools():
     m = tr._manifest()
-    assert m["count"] == 136  # 127 core + 9 桌面专有
+    assert m["count"] == 140  # 131 core + 9 桌面专有
     infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
     assert len(infra) == 9
     assert all(t["source_commit"] == "desktop-local" for t in infra)

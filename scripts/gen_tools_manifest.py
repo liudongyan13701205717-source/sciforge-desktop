@@ -70,6 +70,7 @@ GROUPS = [
                 "zotero_status")),
     ("交付与冲刺", ("research_sprint", "report_export", "md_to_latex", "perf_stats",
                   "papers_list")),
+    ("文献智能", ("bm25_search", "citation_network", "research_gaps", "overlap_matrix")),
 ]
 
 # needs_approval 工具集（Task 2 步骤 3：--write 后按 summary 关键词人工过目写死）

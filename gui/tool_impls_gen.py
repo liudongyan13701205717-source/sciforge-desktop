@@ -1,8 +1,8 @@
-"""工具实现（127 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（131 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 37ae4a3a34cd66763aa6775997a9d81e786b0035
-生成日期：2026-12-19T13:53:44Z
+源：sciforge/sciforge/server.py @ 0ae505ece14ece7ae2d0744acc40c1d7afd7f0dd
+生成日期：2026-12-19T14:16:48Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1911,6 +1911,65 @@ def papers_list() -> dict:
     from core.workbench import lab as _impl
 
     return _impl.papers_list()
+
+
+def bm25_search(query: str, documents: list, limit: int = 10) -> dict:
+    """BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。
+
+    Args:
+        query: 检索词（可多词）。
+        documents: [{id, text, ...任意元数据}]。
+        limit: 命中上限，默认 10。
+
+    Returns:
+        dict：{ok, hits: [{id, score, matched, doc}], total}。
+    """
+    from core.workbench import core_research as _impl
+
+    return _impl.bm25_search(query, documents, limit=limit)
+
+
+def citation_network(cards: list) -> dict:
+    """引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。
+
+    Args:
+        cards: [{title, authors, year, doi}]。
+
+    Returns:
+        dict：{ok, nodes, edges, core_papers: [{title, links}], isolated}。
+    """
+    from core.workbench import core_research as _impl
+
+    return _impl.citation_network(cards)
+
+
+def research_gaps(topic: str, cards: list) -> dict:
+    """多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。
+
+    Args:
+        topic: 研究主题。
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, gaps: [...], n_gaps}。
+    """
+    from core.workbench import core_research as _impl
+
+    return _impl.research_gaps(topic, cards)
+
+
+def overlap_matrix(texts: list) -> dict:
+    """N 篇文本两两 3-gram 重合矩阵（≤12 篇），高重合对预警。
+
+    Args:
+        texts: 文本数组。
+
+    Returns:
+        dict：{ok, high_pairs: [{a, b, jaccard, level}], n_alerts}。
+    """
+    from core.workbench import core_research as _impl
+
+    return _impl.overlap_matrix(texts)
 
 
 def research_templates() -> dict:

@@ -89,7 +89,7 @@ def test_bootstrap_emits_manifest_and_sessions(app, backend, rec):
     _pump(app, backend)
     assert len(rec.manifests) == 1
     doc = rec.manifests[0]
-    assert len(doc["tools"]) == 78
+    assert len(doc["tools"]) == 84
     assert doc["source_commit"]
     assert rec.sessions == [[]]
     assert rec.states == [{"busy": False}]

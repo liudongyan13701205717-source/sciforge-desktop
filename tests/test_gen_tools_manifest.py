@@ -1,7 +1,7 @@
 """gen_tools_manifest 测试（T15 Task 2）。
 
 单元：迷你 server 源码 fixture 验证提取 / 导入重写 / 渲染。
-集成：源仓 server.py 存在时验证 78 工具、10 组分组、产物可调用。
+集成：源仓 server.py 存在时验证 84 工具、10 组分组、产物可调用。
 """
 
 from __future__ import annotations
@@ -172,9 +172,9 @@ def test_integration_real_server():
     src = SOURCE_SERVER.read_text(encoding="utf-8")
     tools = gen.extract_tools(src)
     gen.assign_groups(tools)
-    assert len(tools) == 78
+    assert len(tools) == 84
     names = [t["name"] for t in tools]
-    assert len(set(names)) == 78
+    assert len(set(names)) == 84
     known = {title for title, _ in gen.GROUPS} | {"其他"}
     assert {t["group"] for t in tools} <= known
     for t in tools:

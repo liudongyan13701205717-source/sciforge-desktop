@@ -1,8 +1,8 @@
-"""工具实现（78 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（84 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 47356d4bdbe1d1e327e199ad162d181538b3ce73
-生成日期：2026-12-18T20:40:17Z
+源：sciforge/sciforge/server.py @ d73f1a086999949d4b0e6619ce1c453a7a31fc0a
+生成日期：2026-12-19T05:56:57Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1256,6 +1256,101 @@ def screening_triage(paper_id: str, records: list,
 
     return triage(paper_id=paper_id, layout=_layout_for(paper_id),
                   records=records, saturation_window=saturation_window)
+
+
+def research_templates() -> dict:
+    """列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。
+
+    Returns:
+        dict：{ok, templates: [{id, name, desc, tag, sections, kickoff}]}。
+    """
+    from core.workbench import templates as _impl
+
+    return {"ok": True, "templates": _impl.list_templates()}
+
+
+def research_template(id: str) -> dict:
+    """取单个科研模板的完整内容（章节骨架 + 引导消息）。
+
+    Args:
+        id: 模板 id（见 research_templates）。
+
+    Returns:
+        dict：{ok, template} 或 {ok: False, error}。
+    """
+    from core.workbench import templates as _impl
+
+    t = _impl.get_template(id)
+    if t is None:
+        return {"ok": False, "error": f"未知模板: {id}"}
+    return {"ok": True, "template": t}
+
+
+def latex_outline(tex: str) -> dict:
+    """提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。
+
+    Args:
+        tex: LaTeX 源码文本。
+
+    Returns:
+        dict：{ok, outline: [{level, title, line}], sections: int}。
+    """
+    from core.workbench import latex as _impl
+
+    return _impl.outline(tex)
+
+
+def bibtex_from_metadata(title: str, doi: str = "", authors: str = "", year: str = "",
+                         venue: str = "") -> dict:
+    """由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。
+
+    Args:
+        title: 文献标题。
+        doi: DOI（可选）。
+        authors: 作者串（可选，"and" 分隔）。
+        year: 年份（可选）。
+        venue: 期刊/会议名（可选）。
+
+    Returns:
+        dict：{ok, bibtex, key}。
+    """
+    from core.workbench import bibtex as _impl
+
+    return _impl.make_entry(title=title, doi=doi, authors=authors, year=year, venue=venue)
+
+
+def review_prompt(text: str, claim_strength: dict | None = None,
+                  detect_style: dict | None = None) -> dict:
+    """生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。
+
+    Args:
+        text: 待审全文。
+        claim_strength: claim_strength 工具的返回（可选）。
+        detect_style: detect_style 工具的返回（可选）。
+
+    Returns:
+        dict：{ok, prompt, truncated: bool, chars: int}。
+    """
+    from core.workbench import review as _impl
+
+    return _impl.build_deep_review_prompt(text, claim_strength=claim_strength,
+                                          detect_style=detect_style)
+
+
+def session_search(query: str, limit: int = 50) -> dict:
+    """跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。
+
+    Args:
+        query: 搜索关键词（空查询报错）。
+        limit: 命中上限，默认 50。
+
+    Returns:
+        dict：{ok, query, hits: [{session_id, session_name, t, snippet}], total}。
+        无桌面会话库（纯 MCP 环境）时返回 ok=True, hits=[], note 说明。
+    """
+    from core.workbench import search as _impl
+
+    return _impl.search_sessions(query, limit=limit)
 
 
 def lean_check(code: str, timeout: int = 60) -> dict:

@@ -454,6 +454,24 @@
   }
 
   var cardById = {};  // T25-2：id → 卡片元素（原地更新 running→done）
+  var skillCacheFetched = false;
+
+  function handleSkillCache(ev) {
+    /* T27-B2：skill_list 结果 → 面板/命令面板缓存（重复结果幂等覆盖）。 */
+    if (ev.name !== 'skill_list') return;
+    if (ev.ok && ev.result && ev.result.skills) {
+      state.skillCache = ev.result.skills;
+      skillCacheFetched = true;
+    }
+  }
+
+  function fetchSkillCache() {
+    if (skillCacheFetched) return;
+    skillCacheFetched = true;
+    if (state.backend && state.backend.runTool) {
+      state.backend.runTool('skill_list', JSON.stringify({}));
+    }
+  }
 
   function upsertToolCard(ev) {
     if (ev.id && cardById[ev.id]) return updateToolCard(cardById[ev.id], ev);
@@ -602,7 +620,24 @@
       host.appendChild(el('div', 'tool-tree-empty', '暂无文献卡片'));
       return;
     }
-    state.litCards.forEach(function (card, i) {
+    var cards = state.litCards;
+    if (state.litFilter) {
+      var q = state.litFilter.toLowerCase();
+      cards = cards.filter(function (c) {
+        return ((c.title || '') + ' ' + (c.authors || '') + ' ' + (c.venue || ''))
+          .toLowerCase().includes(q);
+      });
+    }
+    if (state.litSortYear) {
+      cards = cards.slice().sort(function (a, b) {
+        return parseInt(b.year || '0', 10) - parseInt(a.year || '0', 10);
+      });
+    }
+    if (!cards.length) {
+      host.appendChild(el('div', 'tool-tree-empty', '无匹配文献'));
+      return;
+    }
+    cards.forEach(function (card, i) {
       var row = el('div', 'tool-item');
       row.appendChild(el('span', 'tool-item-name', card.title));
       if (card.doi) row.appendChild(el('span', 'tool-item-badge', card.doi));
@@ -882,10 +917,23 @@
   }
 
   function getSessionOverlayItems() {
-    var q = document.getElementById('session-filter').value.trim();
-    return (state.sessions || []).filter(function (s) {
-      return fuzzyScoreSession(q, s) > 0;
+    /* T27-B2：混合条目——会话 + 课题 + Skill + 快捷动作（kind 区分）。 */
+    var q = document.getElementById('session-filter').value.trim().toLowerCase();
+    var items = [];
+    (state.sessions || []).forEach(function (x) {
+      items.push({ kind: 'session', name: x.name || x.session_id, ref: x });
     });
+    (state.projectsList || []).forEach(function (x) {
+      items.push({ kind: 'project', name: '课题 · ' + (x.name || x.project_id), ref: x });
+    });
+    (state.skillCache || []).forEach(function (x) {
+      items.push({ kind: 'skill', name: 'Skill · ' + x.name, ref: x });
+    });
+    [['action', '动作 · 模板开题', '/templates'], ['action', '动作 · 审稿', '/review'],
+     ['action', '动作 · 工作台总览', '/home'], ['action', '动作 · 工具树', '/tools']]
+      .forEach(function (a) { items.push({ kind: a[0], name: a[1], ref: a[2] }); });
+    if (!q) return items;
+    return items.filter(function (x) { return x.name.toLowerCase().includes(q); });
   }
 
   function renderSessionOverlay() {
@@ -895,7 +943,8 @@
       var row = el('div', 'overlay-item' + (i === state.sessionOverlay.index ? ' sel' : ''));
       var key = el('span', 'overlay-key', i < 9 ? String(i + 1) : '0');
       row.appendChild(key);
-      row.appendChild(el('span', 'overlay-name', s.name || s.session_id));
+      row.appendChild(el('span', 'overlay-name',
+        (s.kind && s.kind !== 'session' ? '' : '') + s.name));
       if (s.session_id === state.currentSession) {
         row.appendChild(el('span', 'tool-item-badge', '当前'));
       }
@@ -935,8 +984,18 @@
     var s = state.sessionOverlay.items[i];
     if (!s) return;
     closeOverlays();
-    if (state.backend && state.backend.loadSession) state.backend.loadSession(s.session_id);
-    else showStatus('● 演示模式 · 无法加载会话', 'working');
+    if (s.kind === 'session') {
+      if (state.backend && state.backend.loadSession) state.backend.loadSession(s.ref.session_id);
+      else showStatus('● 演示模式 · 无法加载会话', 'working');
+    } else if (s.kind === 'project') {
+      if (state.backend && state.backend.openProject) state.backend.openProject(s.ref.project_id);
+      else showStatus('● 演示模式 · 无法打开课题', 'working');
+    } else if (s.kind === 'skill') {
+      composer.value = '读取 Skill "' + s.ref.name + '" 并按其内容执行。';
+      composer.focus();
+    } else if (s.kind === 'action') {
+      runCommand(s.ref);
+    }
   }
 
   function onSessionOverlayKey(e) {
@@ -1280,6 +1339,106 @@
     };
     x.onerror = function () { state.templates = []; cb([]); };
     x.send();
+  }
+
+  function openHomePanel() {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('home-panel');
+    form.hidden = false;
+    var body = document.getElementById('home-body');
+    clear(body);
+    var mkSection = function (title) {
+      var sec = el('div', 'paper-sections');
+      sec.appendChild(el('label', 'form-label', title));
+      return sec;
+    };
+    // 最近会话
+    var sessSec = mkSection('最近会话');
+    var sessions = (state.sessions || []).slice(0, 5);
+    if (!sessions.length) sessSec.appendChild(el('div', 'sb-empty', '暂无会话'));
+    sessions.forEach(function (x) {
+      var row = el('div', 'overlay-item');
+      row.appendChild(el('span', 'overlay-name', x.name || x.session_id));
+      row.addEventListener('click', function () {
+        if (state.backend && state.backend.loadSession) state.backend.loadSession(x.session_id);
+      });
+      sessSec.appendChild(row);
+    });
+    body.appendChild(sessSec);
+    // 课题统计
+    var prjSec = mkSection('课题');
+    var prjs = state.projectsList || [];
+    prjSec.appendChild(el('div', 'sb-empty',
+      '共 ' + prjs.length + ' 个课题' + (state.currentProject ? ' · 当前已打开' : '')));
+    prjs.slice(0, 5).forEach(function (x) {
+      var row = el('div', 'overlay-item');
+      row.appendChild(el('span', 'overlay-name', x.name || x.project_id));
+      row.addEventListener('click', function () {
+        if (state.backend && state.backend.openProject) state.backend.openProject(x.project_id);
+      });
+      prjSec.appendChild(row);
+    });
+    body.appendChild(prjSec);
+    // 工具热度（当前会话）
+    var heat = {};
+    document.querySelectorAll('.tool-card .tool-name').forEach(function (n) {
+      heat[n.textContent] = (heat[n.textContent] || 0) + 1;
+    });
+    var top = Object.keys(heat).sort(function (a, b) { return heat[b] - heat[a]; }).slice(0, 6);
+    var toolSec = mkSection('本会话工具热度');
+    if (!top.length) toolSec.appendChild(el('div', 'sb-empty', '暂无工具调用'));
+    top.forEach(function (n) {
+      var row = el('div', 'overlay-item');
+      row.appendChild(el('span', 'overlay-name', n));
+      row.appendChild(el('span', 'overlay-key', '× ' + heat[n]));
+      toolSec.appendChild(row);
+    });
+    body.appendChild(toolSec);
+    // 本地档案快搜（文献 + Skill）
+    var archSec = mkSection('档案快搜（文献/Skill）');
+    var inp = el('input', 'tool-filter');
+    inp.type = 'text';
+    inp.placeholder = '关键词…（本地即时过滤）';
+    var out = el('div', 'paper-sections');
+    inp.addEventListener('input', function () {
+      clear(out);
+      var q = inp.value.trim().toLowerCase();
+      if (!q) return;
+      (state.litCards || []).forEach(function (c) {
+        if ((c.title || '').toLowerCase().includes(q)) {
+          out.appendChild(el('div', 'overlay-item', '📄 ' + c.title));
+        }
+      });
+      (state.skillCache || []).forEach(function (k) {
+        if ((k.name + ' ' + (k.description || '')).toLowerCase().includes(q)) {
+          out.appendChild(el('div', 'overlay-item', '🧩 ' + k.name));
+        }
+      });
+      if (!out.children.length) out.appendChild(el('div', 'sb-empty', '无命中'));
+    });
+    archSec.appendChild(inp);
+    archSec.appendChild(out);
+    body.appendChild(archSec);
+    // 快捷入口
+    var actions = document.getElementById('home-actions');
+    clear(actions);
+    [['/templates 模板开题', '/templates'], ['/review 审稿', '/review'],
+     ['/latex 预览', '/latex'], ['/tools 工具树', '/tools']].forEach(function (pair) {
+      var b = el('button', 'form-run', pair[0]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        closeOverlays();
+        composer.value = pair[1];
+        runCommand(pair[1]);
+      });
+      actions.appendChild(b);
+    });
+    var closeBtn = el('button', 'form-cancel', 'Esc 关闭');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(closeBtn);
+    showStatus('● 工作台总览', 'ok');
   }
 
   function openTemplatesPanel() {
@@ -1793,7 +1952,7 @@
       '⏎ 发送 · Shift+⏎ 换行',
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
-      '/ 命令（/theme /settings /tools /resume /new /paper /review /search /latex /templates）',
+      '/ 命令（/home /theme /settings /tools /resume /new /paper /review /search /latex /templates）',
       '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
@@ -1850,6 +2009,7 @@
 
   function onSessionLoaded(json) {
     cardById = {};  // T25-2：换会话丢弃卡片映射
+    fetchSkillCache();
     var session = _parse(json);
     state.currentSession = session && session.session_id ? session.session_id : null;
     clear(chat); closeTurn();
@@ -1982,6 +2142,29 @@
       head.appendChild(el('span', 'lane-day', d.slice(5)));
     });
     table.appendChild(head);
+    // B4：点击行下钻——显示该组时间线明细
+    var detail = el('div', 'lane-detail');
+    table.addEventListener('click', function (e) {
+      var row = e.target.closest('.lane-row');
+      if (!row || row.classList.contains('lane-head')) return;
+      var g = row.querySelector('.lane-label');
+      if (!g) return;
+      var groupName = g.textContent;
+      clear(detail);
+      detail.appendChild(el('div', 'form-label', groupName + ' · 时间线明细'));
+      var count = 0;
+      timeline.forEach(function (m) {
+        if (m.t !== 'tool' || (groupOf[m.name] || '其他') !== groupName) return;
+        count += 1;
+        var r = el('div', 'overlay-item');
+        r.appendChild(el('span', 'overlay-name',
+          (m.name || '') + (m.ok === false ? ' ✗' : '')));
+        r.appendChild(el('span', 'overlay-key', (m.ts || '').slice(5, 16)));
+        detail.appendChild(r);
+      });
+      if (!count) detail.appendChild(el('div', 'sb-empty', '（无明细）'));
+    });
+    host.appendChild(detail);
     groups.sort(function (a, b) {
       var ta = 0, tb = 0;
       dayList.forEach(function (d) { ta += byGroupDay[a][d] || 0; tb += byGroupDay[b][d] || 0; });
@@ -2091,6 +2274,7 @@
         state.running = true;
         handleToolCardForLit(ev);
         handleToolCardForAlign(ev);
+        handleSkillCache(ev);
         handleToolCardForReview(ev);
         break;
       case 'approval':
@@ -2434,6 +2618,7 @@
     if (cmd === 'review') { openReviewPanel(); return; }
     if (cmd === 'latex' || cmd === 'tex') { openLatexPanel(); return; }
     if (cmd === 'templates' || cmd === 'tpl') { openTemplatesPanel(); return; }
+    if (cmd === 'home' || cmd === 'dashboard') { openHomePanel(); return; }
     if (cmd === 'search' || cmd === 'find') { openSearchOverlay(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();
@@ -2493,6 +2678,27 @@
     if (bibFile) bibFile.addEventListener('change', function () {
       importBibFile(bibFile.files && bibFile.files[0]);
       bibFile.value = '';
+    });
+    var litSearch = document.getElementById('lit-search');
+    if (litSearch) litSearch.addEventListener('input', function () {
+      state.litFilter = litSearch.value.trim();
+      renderLit();
+    });
+    var litSort = document.getElementById('lit-sort-btn');
+    if (litSort) litSort.addEventListener('click', function () {
+      state.litSortYear = !state.litSortYear;
+      litSort.classList.toggle('sel', state.litSortYear);
+      renderLit();
+    });
+    var litCopyAll = document.getElementById('lit-copyall-btn');
+    if (litCopyAll) litCopyAll.addEventListener('click', function () {
+      var bibs = (state.litCards || []).map(function (c) { return c.bibtex || ''; })
+        .filter(Boolean);
+      if (!bibs.length) { showStatus('● 无可复制 BibTeX', 'working'); return; }
+      copyText(bibs.join('\n\n'), function (ok) {
+        showStatus(ok ? '● 已复制 ' + bibs.length + ' 条 BibTeX' : '✗ 复制失败',
+                   ok ? 'ok' : 'err');
+      });
     });
     var litInput = document.getElementById('lit-input');
     if (litInput) litInput.addEventListener('keydown', function (e) {
@@ -2616,6 +2822,7 @@
     loadUiPrefs: loadUiPrefs,
     onProjects: onProjects,
     onProjectLoaded: onProjectLoaded,
+    onSessionLoaded: onSessionLoaded,
     addLitCard: addLitCard,
     renderLit: renderLit
   };

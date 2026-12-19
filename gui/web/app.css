@@ -716,3 +716,16 @@ body {
 .chat-turn { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 4px 10px;
   padding-left: 8px; border-left: 2px solid var(--border, rgba(128,128,128,0.25)); }
 .chat-turn .chat-line { margin: 0; }
+
+/* ── T27：工作台总览 / 泳道下钻 / 文献工具 ── */
+#home-body .paper-sections { margin-bottom: 8px; }
+#home-body .overlay-item { cursor: pointer; }
+#home-body .overlay-item:hover { background: var(--accent-soft, rgba(122,162,247,0.12)); }
+
+.lane-detail { margin-top: 6px; max-height: 140px; overflow-y: auto;
+  border: 1px solid var(--border, rgba(128,128,128,0.25)); border-radius: 6px; padding: 4px 8px; }
+.lane-row:not(.lane-head) { cursor: pointer; }
+.lane-row:not(.lane-head):hover { background: var(--accent-soft, rgba(122,162,247,0.10)); }
+
+#lit-tools .tool-filter { min-width: 0; flex: 1; }
+#lit-sort-btn.sel { color: var(--accent, #7aa2f7); border-color: var(--accent, #7aa2f7); }

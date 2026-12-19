@@ -33,6 +33,11 @@
         <input id="lit-bib-file" type="file" accept=".bib,.bibtex,.txt" style="display:none">
         <button id="lit-bib-btn" class="tool-action" type="button" title="导入 Zotero/BibTeX .bib 文件">⇪ .bib</button>
       </div>
+      <div id="lit-tools" style="display:flex;gap:4px;padding:0 8px 4px">
+        <input id="lit-search" class="tool-filter" type="text" placeholder="过滤文献…" spellcheck="false" autocomplete="off">
+        <button id="lit-sort-btn" class="tool-action" type="button" title="按年份排序">年⇅</button>
+        <button id="lit-copyall-btn" class="tool-action" type="button" title="复制全部 BibTeX">⧉ bib</button>
+      </div>
       <div id="lit-list" class="sb-list"></div>
     </section>
     <section class="sb-section" id="tools-section">
@@ -83,6 +88,11 @@
           <div id="approval-summary" class="approval-summary"></div>
           <div id="approval-feedback" class="approval-feedback"></div>
           <div id="approval-actions" class="approval-actions"></div>
+        </div>
+        <div id="home-panel" class="tool-form" hidden>
+          <div id="home-title" class="tool-form-title">工作台总览</div>
+          <div id="home-body" class="tool-form-body"></div>
+          <div id="home-actions" class="tool-form-actions"></div>
         </div>
         <div id="templates-panel" class="tool-form" hidden>
           <div id="templates-title" class="tool-form-title">项目模板 · 一键开题</div>

@@ -1,8 +1,8 @@
-"""工具实现（96 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（100 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 1ced7df22f99af4b95ba96da2811d4efc3eb0e86
-生成日期：2026-12-19T09:56:07Z
+源：sciforge/sciforge/server.py @ cab79aa7be6d910914348f4a016a9929f21bebf4
+生成日期：2026-12-19T11:00:05Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1465,6 +1465,70 @@ def review_align(text: str, comments: list) -> dict:
     from core.workbench import align as _impl
 
     return _impl.align_review(text, comments)
+
+
+def csl_json_import(csl_text: str) -> dict:
+    """导入 Zotero CSL JSON → 文献卡片（补齐 bibtex_import 的另一半格式）。
+
+    Args:
+        csl_text: CSL JSON 文本（数组或单对象）。
+
+    Returns:
+        dict：{ok, count, cards: [{key, type, title, authors, year, venue, doi, url}]}。
+    """
+    from core.workbench import archive as _impl
+
+    return _impl.import_csl_json(csl_text)
+
+
+def archive_search(query: str, sessions: list = None, projects: list = None,
+                   lit_cards: list = None, skills: list = None,
+                   limit: int = 30) -> dict:
+    """统一研究档案检索：跨会话、课题时间线、文献卡片、Skill 四类存储。
+
+    Args:
+        query: 检索关键词。
+        sessions: [{name, messages: [{text, ts}]}]（可选）。
+        projects: [{name, timeline: [{name, text, result, ts}]}]（可选）。
+        lit_cards: [{title, authors, year, venue, doi}]（可选）。
+        skills: [{name, description}]（可选）。
+        limit: 命中上限，默认 30。
+
+    Returns:
+        dict：{ok, query, hits: [{kind, title, snippet, source, ts}], total}。
+    """
+    from core.workbench import archive as _impl
+
+    return _impl.archive_search(query, sessions or [], projects or [],
+                                lit_cards or [], skills or [], limit=limit)
+
+
+def project_report(project: dict) -> dict:
+    """课题 → 结题报告骨架（Markdown）：时间线汇总、工具使用、验证率、产出清单。
+
+    Args:
+        project: {name, data: {timeline: [{t, name, ok, text, ts}]}}（课题文档）。
+
+    Returns:
+        dict：{ok, markdown, path（落盘路径，可能为空）, stats}。
+    """
+    from core.workbench import archive as _impl
+
+    return _impl.build_project_report(project)
+
+
+def lit_merge(cards: list) -> dict:
+    """文献卡片去重合并：DOI 相同或标题归一化相同视为同条，字段取并集。
+
+    Args:
+        cards: 文献卡片列表（与文献卡片库同构）。
+
+    Returns:
+        dict：{ok, count, duplicates, cards}。
+    """
+    from core.workbench import archive as _impl
+
+    return _impl.lit_merge(cards)
 
 
 def research_templates() -> dict:

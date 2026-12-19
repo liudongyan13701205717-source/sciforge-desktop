@@ -1,8 +1,8 @@
-"""工具实现（124 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（126 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ abd832bdddd7e7f8bfb093a02521c4c2e22da1df
-生成日期：2026-12-19T12:36:53Z
+源：sciforge/sciforge/server.py @ c88904c98abaf329a1b7ed7918933c70581cbcc6
+生成日期：2026-12-19T13:34:43Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1874,6 +1874,32 @@ def report_export(markdown: str, filename: str = "report", fmt: str = "html") ->
     from core.workbench import lab as _impl
 
     return _impl.report_export(markdown, filename=filename, fmt=fmt)
+
+
+def md_to_latex(markdown: str, title: str = "") -> dict:
+    """Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。
+
+    Args:
+        markdown: 报告 Markdown 全文。
+        title: 文档标题（可选）。
+
+    Returns:
+        dict：{ok, latex}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.md_to_latex(markdown, title=title)
+
+
+def perf_stats() -> dict:
+    """工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。
+
+    Returns:
+        dict：{ok, tools: [{name, count, avg_ms, max_ms, errors}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.perf_stats()
 
 
 def research_templates() -> dict:

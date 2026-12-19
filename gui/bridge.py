@@ -297,6 +297,14 @@ def _create_backend_class() -> type:
             res = tool_registry.dispatch(name, args)
             elapsed_ms = int((time.perf_counter() - started) * 1000)
             ok = bool(res.get("ok"))
+            try:  # T32：性能档案（perf.jsonl，append）
+                perf_path = Path.home() / ".sciforge-desktop" / "perf.jsonl"
+                perf_path.parent.mkdir(parents=True, exist_ok=True)
+                with perf_path.open("a", encoding="utf-8") as pf:
+                    pf.write(json.dumps({"name": name, "ms": elapsed_ms,
+                                         "ok": ok}) + "\n")
+            except OSError:
+                pass
             status = f"✓ 完成 · {elapsed_ms}ms" if ok else f"✗ {_first_line(res.get('error', ''))}"
             self.emit_event({"kind": "tool_status", "name": name, "status": status})
             self.emit_event({

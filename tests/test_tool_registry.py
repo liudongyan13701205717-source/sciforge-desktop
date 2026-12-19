@@ -19,8 +19,8 @@ from gui import tool_registry as reg
 
 def test_load_manifest_default():
     doc = reg.load_manifest()
-    assert doc["count"] == 124
-    assert len(doc["tools"]) == 124
+    assert doc["count"] == 126
+    assert len(doc["tools"]) == 126
     for t in doc["tools"]:
         assert set(t) >= {"name", "group", "summary", "params",
                           "needs_approval", "source_commit"}

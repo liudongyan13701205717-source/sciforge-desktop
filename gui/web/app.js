@@ -1404,6 +1404,11 @@
   }
 
   function handleLabTool(ev) {
+    if (ev.name === 'perf_stats' && state.perfForHome) {
+      state.perfForHome = false;
+      state.perfTop = (ev.ok && ev.result && ev.result.tools || []).slice(0, 3);
+      return;
+    }
     if (ev.name === 'deadline_list' && state.deadlineNotify) {
       state.deadlineNotify = false;
       state.deadlines = (ev.ok && ev.result && ev.result.deadlines) || [];
@@ -1537,6 +1542,37 @@
           result.appendChild(svg);
         });
       });
+    } else if (ev.name === 'research_sprint') {
+      result.appendChild(el('div', 'form-label',
+        '开题包 · ' + (r.brief ? r.brief.topic : '') + ' · ' + (r.total_weeks || '') + ' 周'));
+      var pre4 = el('pre', 'review-result');
+      pre4.textContent = (r.markdown || '').slice(0, 2000);
+      result.appendChild(pre4);
+      var expBtn = el('button', 'tool-action', '导出 HTML 报告');
+      expBtn.type = 'button';
+      expBtn.addEventListener('click', function () {
+        labRun('report_export', { markdown: r.markdown, filename: 'sprint' }, expBtn);
+      });
+      result.appendChild(expBtn);
+    } else if (ev.name === 'report_export') {
+      result.appendChild(el('div', 'form-label', '已导出：' + (r.path || '')));
+      if (r.md_path) result.appendChild(el('div', 'sb-empty', 'md：' + r.md_path));
+    } else if (ev.name === 'perf_stats') {
+      result.appendChild(el('div', 'form-label', '工具性能档案'));
+      var tbl2 = el('table', 'lab-table');
+      var hr2 = el('tr');
+      ['工具', '次数', '均耗 ms', '峰值 ms', '错误'].forEach(function (h) {
+        hr2.appendChild(el('th', null, h));
+      });
+      tbl2.appendChild(hr2);
+      (r.tools || []).forEach(function (t2) {
+        var tr2 = el('tr');
+        [t2.name, t2.count, t2.avg_ms, t2.max_ms, t2.errors].forEach(function (v) {
+          tr2.appendChild(el('td', null, String(v)));
+        });
+        tbl2.appendChild(tr2);
+      });
+      result.appendChild(tbl2);
     } else if (ev.name === 'zotero_status') {
       state.zoteroSynced = (r.cards || []).filter(function (c) { return c.in_zotero; })
         .map(function (c) { return c.title; });
@@ -1787,6 +1823,11 @@
     archSec.appendChild(inp);
     archSec.appendChild(out);
     body.appendChild(archSec);
+    // 性能档案（慢工具 Top）
+    if (state.backend && state.backend.runTool) {
+      state.perfForHome = true;
+      state.backend.runTool('perf_stats', JSON.stringify({}));
+    }
     // 实时仪表：验证率 + 假设进度（T29）
     var okN = 0, failN = 0;
     document.querySelectorAll('.tool-card .tool-status-text').forEach(function (t) {
@@ -1806,6 +1847,16 @@
       meterSec.appendChild(el('div', 'sb-empty', '假设 · /hypo 登记'));
     }
     body.appendChild(meterSec);
+    var perfSec = mkSection('性能档案（最慢 3）');
+    (state.perfTop || []).forEach(function (t3) {
+      perfSec.appendChild(el('div', 'overlay-item',
+        t3.name + ' · 均 ' + t3.avg_ms + 'ms × ' + t3.count +
+        (t3.errors ? ' · 错 ' + t3.errors : '')));
+    });
+    if (!(state.perfTop || []).length) {
+      perfSec.appendChild(el('div', 'sb-empty', '暂无性能记录'));
+    }
+    body.appendChild(perfSec);
     // 截稿倒计时（最近 3 条）
     var dlSec = mkSection('截稿倒计时');
     var dls = (state.deadlines || []).slice(0, 3);
@@ -3044,6 +3095,24 @@
     if (cmd === 'templates' || cmd === 'tpl') { openTemplatesPanel(); return; }
     if (cmd === 'home' || cmd === 'dashboard') { openHomePanel(); return; }
     if (cmd === 'data') { openDataPanel(); return; }
+    if (cmd === 'sprint') {
+      openLabPanel('研究冲刺（输入主题，一键开题包）', function (body, result, actions) {
+        var inp = el('input', 'tool-filter');
+        inp.placeholder = '研究主题…';
+        var wks = el('input', 'tool-filter');
+        wks.placeholder = '周数（默认 12）';
+        wks.style.maxWidth = '110px';
+        body.appendChild(inp); body.appendChild(wks);
+        var run = el('button', 'form-run', '生成开题包');
+        run.type = 'button';
+        run.addEventListener('click', function () {
+          labRun('research_sprint',
+                 { topic: inp.value, weeks: parseInt(wks.value || '12', 10) || 12 }, run);
+        });
+        actions.appendChild(run);
+      });
+      return;
+    }
     if (cmd === 'plan' || cmd === 'gantt') { openPlanPanel(); return; }
     if (cmd === 'exp' || cmd === 'experiments') { openExpPanel(); return; }
     if (cmd === 'hypo' || cmd === 'hypotheses') { openHypoPanel(); return; }

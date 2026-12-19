@@ -27,7 +27,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name || 'v0.3.1' }}
-          files: packaging/windows/Output/sciforge-*.exe
+          files: dist/installer/*.exe
   attach-macos:
     runs-on: macos-latest
     steps:

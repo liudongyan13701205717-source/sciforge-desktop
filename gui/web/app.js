@@ -88,6 +88,7 @@
 
   function addUser(text) {
     flushDelta();
+    closeTurn();
     var line = el('div', 'chat-line user', text);
     chat.appendChild(line);
     scrollBottom();
@@ -103,10 +104,24 @@
 
   function addThinking(text) {
     var line = el('div', 'chat-line thinking', '│ ' + (text || 'thinking…'));
-    chat.appendChild(line);
+    ensureTurn().appendChild(line);
     scrollBottom();
     return line;
   }
+
+  /* T25-5 parts 消息模型：一个回合（助手发言→工具卡→…→下次用户输入）里的
+   * 各 part 收进同一 .chat-turn 容器（OpenCode session/parts 语义的轻量版）。 */
+  var _turnGroup = null;
+
+  function ensureTurn() {
+    if (!_turnGroup) {
+      _turnGroup = el('div', 'chat-turn');
+      chat.appendChild(_turnGroup);
+    }
+    return _turnGroup;
+  }
+
+  function closeTurn() { _turnGroup = null; }
 
   function addAssistant(text) {
     flushDelta();
@@ -119,7 +134,7 @@
       body.textContent = text;
     }
     line.appendChild(body);
-    chat.appendChild(line);
+    ensureTurn().appendChild(line);
     scrollBottom();
     return line;
   }
@@ -463,7 +478,8 @@
     var out = card.querySelector('.tool-output');
     if (out && ev.ok !== null) {
       clear(out);
-      renderOutputInto(out, formatResult(ev.result), card);
+      if (ev.ok === false && ev.error) out.appendChild(el('div', 'tool-output-text', '✗ ' + ev.error));
+      else renderOutputInto(out, formatResult(ev.result), card);
     }
     if (ev.ok !== null && ev.ms !== undefined && statusText) {
       statusText.textContent = (ev.ok ? '完成 · ' + ev.ms + 'ms' : '失败 · ' + ev.ms + 'ms');
@@ -495,6 +511,7 @@
 
     var out = el('div', 'tool-output');
     if (ev.ok === null) out.appendChild(el('div', 'tool-output-text', ''));
+    else if (ev.ok === false && ev.error) out.appendChild(el('div', 'tool-output-text', '✗ ' + ev.error));
     else renderOutputInto(out, formatResult(ev.result), card);
     card.appendChild(out);
 
@@ -524,7 +541,7 @@
       if (st) st.textContent = card.classList.contains('folded') ? '点击展开' : '点击折叠';
     });
 
-    chat.appendChild(card);
+    ensureTurn().appendChild(card);
     scrollBottom();
     return card;
   }
@@ -1835,7 +1852,7 @@
     cardById = {};  // T25-2：换会话丢弃卡片映射
     var session = _parse(json);
     state.currentSession = session && session.session_id ? session.session_id : null;
-    clear(chat);
+    clear(chat); closeTurn();
     var msgs = (session && session.messages) || [];
     msgs.forEach(function (m) {
       if (m.t === 'user') addUser(m.text || '');
@@ -1873,7 +1890,7 @@
   function onProjectLoaded(json) {
     var doc = _parse(json);
     state.currentProject = doc && doc.project_id ? doc.project_id : null;
-    clear(chat);
+    clear(chat); closeTurn();
     var timeline = (doc && doc.data && doc.data.timeline) || [];
     timeline.forEach(function (m) {
       if (m.t === 'user') addUser(m.text || '');
@@ -2105,7 +2122,7 @@
       _deltaLine = el('div', 'chat-line assistant');
       var body = el('span', 'chat-text');
       _deltaLine.appendChild(body);
-      chat.appendChild(_deltaLine);
+      ensureTurn().appendChild(_deltaLine);
     }
     _deltaLine._text = (_deltaLine._text || '') + (text || '');
     _deltaLine.querySelector('.chat-text').textContent = _deltaLine._text;
@@ -2241,7 +2258,7 @@
     state.demo = true;
     state.manifest = DEMO_MANIFEST;
     renderToolTree('');
-    clear(chat);
+    clear(chat); closeTurn();
     var pending = document.getElementById('manifest-pending');
     if (pending) pending.remove();
     var ml = document.getElementById('mode-label');
@@ -2427,7 +2444,7 @@
     }
     if (cmd === 'new') {
       if (state.backend && state.backend.newSession) state.backend.newSession('新对话');
-      else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }
+      else { clear(chat); closeTurn(); showStatus('● 演示模式 · 已清空视图', 'working'); }
       return;
     }
     addNotice('未知命令 /' + cmd + ' · 可用：/theme /settings /tools /resume /new');
@@ -2462,7 +2479,7 @@
     if (newChat) newChat.addEventListener('click', function () {
       var name = '新对话 ' + new Date().toLocaleTimeString();
       if (state.backend && state.backend.newSession) state.backend.newSession(name);
-      else { clear(chat); showStatus('● 演示模式 · 已清空视图', 'working'); }
+      else { clear(chat); closeTurn(); showStatus('● 演示模式 · 已清空视图', 'working'); }
     });
     var settingsBtn = document.getElementById('settings-btn');
     if (settingsBtn) settingsBtn.addEventListener('click', openSettingsForm);

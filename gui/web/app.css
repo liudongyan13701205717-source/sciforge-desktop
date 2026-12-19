@@ -711,3 +711,8 @@ body {
   border-radius: 3px; background: var(--accent-soft, rgba(122,162,247,0.15));
   font-family: monospace; font-size: 11px; }
 .align-score { font-size: 11px; opacity: 0.6; margin-top: 3px; }
+
+/* ── T25-5：parts 转组容器 ── */
+.chat-turn { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 4px 10px;
+  padding-left: 8px; border-left: 2px solid var(--border, rgba(128,128,128,0.25)); }
+.chat-turn .chat-line { margin: 0; }

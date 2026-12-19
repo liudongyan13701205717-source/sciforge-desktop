@@ -265,7 +265,8 @@ def _create_backend_class() -> type:
 
             T25-1：ask/allow/deny 三选一 + 「本会话都允许」记忆；
             T25-2：派发前先 emit 带 id 的 running tool_card（前端原地更新）；
-            T25-3：subagent 由 bridge 拦截跑受限子回合。
+            T25-3：subagent 由 bridge 拦截跑受限子回合；
+            T25-5：拒绝走 CorrectedError 语义——反馈信息回给模型（非裸 declined）。
             """
             if name == "subagent":
                 return self._run_subagent(args)
@@ -277,13 +278,16 @@ def _create_backend_class() -> type:
                     self.emit_event({"kind": "approval", "call_id": call_id, "name": name})
                     verdict = self._gate.request(call_id, name=name)
                 if not verdict["approved"]:
+                    declined = (
+                        f"用户拒绝了本次 {name} 调用（审批门）。请勿原样重试同一工具与参数；"
+                        "请基于已有信息继续作答，或先向用户说明需要该操作的原因再等待确认。")
                     self.emit_event({"kind": "tool_status", "name": name,
                                      "status": "✗ 已拒绝 · " + name})
                     self.emit_event({"kind": "tool_card", "id": call_id, "name": name,
-                                     "args": args, "ok": False, "error": "user declined"})
+                                     "args": args, "ok": False, "error": declined})
                     self._persist(chat_log.new_entry(
-                        "tool", name=name, args=args, ok=False, result="user declined"))
-                    return {"ok": False, "error": "user declined"}
+                        "tool", name=name, args=args, ok=False, result="declined by user"))
+                    return {"ok": False, "error": declined}
             # T25-2：running 状态卡（ok: null 前端渲染为「运行中」，按 id 原地更新）
             self.emit_event({"kind": "tool_card", "id": call_id, "name": name,
                              "args": args, "ok": None})

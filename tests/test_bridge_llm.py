@@ -149,7 +149,7 @@ def test_needs_approval_gates_via_approval_event(app, backend, rec, monkeypatch)
     _pump(app, backend)
     cards = rec.of_kind("tool_card")
     assert cards and cards[0]["ok"] is False
-    assert cards[0]["error"] == "user declined"
+    assert "拒绝了" in cards[0]["error"] and "勿原样重试" in cards[0]["error"]
 
 
 def test_settings_roundtrip(app, backend, rec):

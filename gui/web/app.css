@@ -683,3 +683,9 @@ body {
 .paper-section.sub { margin-left: 12px; }
 .paper-section.subsub { margin-left: 24px; font-size: 11px; }
 #latex-src { font-family: var(--mono); font-size: 12px; }
+
+/* T22-2 模板市场 */
+.tpl-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 4px 0; }
+.tpl-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.tpl-name { font-weight: 600; }
+.tpl-sections { color: var(--dim); font-size: 11px; margin: 2px 0 6px; }

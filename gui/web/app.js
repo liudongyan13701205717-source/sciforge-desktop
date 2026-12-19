@@ -237,6 +237,8 @@
     helpOpen: false,        // 帮助弹层开着
     reviewOpen: false,      // 审稿面板开着
     latexOpen: false,       // LaTeX 面板开着
+    templatesOpen: false,   // 模板面板开着
+    templates: null,        // 模板缓存
     searchOpen: false,      // 搜索弹层开着
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
@@ -1160,6 +1162,89 @@
     }
   }
 
+  /* ── 项目模板市场（T22-2）── */
+
+  function loadTemplates(cb) {
+    if (state.templates) { cb(state.templates); return; }
+    var x = new XMLHttpRequest();
+    x.open('GET', 'templates.json', true);
+    x.onload = function () {
+      try {
+        state.templates = JSON.parse(x.responseText).templates || [];
+      } catch (e) { state.templates = []; }
+      cb(state.templates);
+    };
+    x.onerror = function () { state.templates = []; cb([]); };
+    x.send();
+  }
+
+  function openTemplatesPanel() {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('templates-panel');
+    form.hidden = false;
+    state.templatesOpen = true;
+    var body = document.getElementById('templates-body');
+    clear(body);
+    body.appendChild(el('div', 'tool-tree-empty', '加载模板…'));
+    var feedback = document.getElementById('templates-feedback');
+    clear(feedback);
+    var actions = document.getElementById('templates-actions');
+    clear(actions);
+    var cancelBtn = el('button', 'form-cancel', 'Esc 关闭');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(cancelBtn);
+    loadTemplates(function (list) {
+      if (!state.templatesOpen) return;
+      clear(body);
+      if (!list.length) {
+        body.appendChild(el('div', 'tool-tree-empty', '模板加载失败（file:// 限制时可手动创建）'));
+        return;
+      }
+      list.forEach(function (tpl) {
+        var card = el('div', 'tpl-card');
+        var head = el('div', 'tpl-head');
+        head.appendChild(el('span', 'tpl-name', tpl.name));
+        head.appendChild(el('span', 'tool-item-badge', tpl.tag));
+        card.appendChild(head);
+        card.appendChild(el('div', 'form-desc', tpl.desc));
+        var secs = el('div', 'tpl-sections', tpl.sections.join(' · '));
+        card.appendChild(secs);
+        var use = el('button', 'form-run', '用此模板开题');
+        use.type = 'button';
+        use.addEventListener('click', function () { createProjectFromTemplate(tpl); });
+        card.appendChild(use);
+        body.appendChild(card);
+      });
+    });
+  }
+
+  function createProjectFromTemplate(tpl) {
+    var name = tpl.name;
+    /* 幂等：同名课题已在列表 → 直接打开不重复建 */
+    var existing = (state.projectsList || []).filter(function (p) { return p.name === name; })[0];
+    if (existing) {
+      if (state.backend && state.backend.openProject) state.backend.openProject(existing.project_id);
+      showStatus('● 课题已存在，已打开', 'working');
+      closeOverlays();
+      return;
+    }
+    if (state.backend && state.backend.newProject) {
+      state.backend.newProject(name, tpl.desc);
+      /* 预填引导消息到 composer（用户补主题后发送） */
+      closeOverlays();
+      composer.value = tpl.kickoff;
+      composer.focus();
+      showStatus('● 已创建课题「' + name + '」· 补全主题后回车', 'ok');
+    } else {
+      closeOverlays();
+      composer.value = tpl.kickoff;
+      composer.focus();
+      showStatus('● 演示模式 · 已填引导消息', 'working');
+    }
+  }
+
   /* ── LaTeX 预览（T22-1）：textContent 基底 + span 三色高亮 + 结构大纲 ── */
 
   function latexHighlight(src) {
@@ -1509,7 +1594,7 @@
       '⏎ 发送 · Shift+⏎ 换行',
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
-      '/ 命令（/theme /settings /tools /resume /new /paper /review /search /latex）',
+      '/ 命令（/theme /settings /tools /resume /new /paper /review /search /latex /templates）',
       '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
@@ -1527,7 +1612,8 @@
     state.reviewOpen = false;
     state.searchOpen = false;
     state.latexOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay', 'latex-panel'].forEach(function (id) {
+    state.templatesOpen = false;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay', 'latex-panel', 'templates-panel'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -2017,7 +2103,7 @@
       openHelpOverlay();
       return;
     }
-    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen || state.searchOpen || state.latexOpen)) {
+    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen || state.searchOpen || state.latexOpen || state.templatesOpen)) {
       closeOverlays();
       return;
     }
@@ -2078,6 +2164,7 @@
     if (cmd === 'resume') { openSessionOverlay(); return; }
     if (cmd === 'review') { openReviewPanel(); return; }
     if (cmd === 'latex' || cmd === 'tex') { openLatexPanel(); return; }
+    if (cmd === 'templates' || cmd === 'tpl') { openTemplatesPanel(); return; }
     if (cmd === 'search' || cmd === 'find') { openSearchOverlay(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();

@@ -1479,6 +1479,50 @@
       var pre2 = el('pre', 'review-result');
       pre2.textContent = r.markdown || '';
       result.appendChild(pre2);
+    } else if (ev.name === 'experiment_report') {
+      result.appendChild(el('div', 'form-label', '对比表'));
+      var pre3 = el('pre', 'review-result');
+      pre3.textContent = r.compare || '';
+      result.appendChild(pre3);
+      // 趋势折线：每个 (metric,name) 序列一条线（零依赖 SVG）
+      var series = r.series || {};
+      var maxV = 0;
+      Object.keys(series).forEach(function (k) {
+        Object.keys(series[k]).forEach(function (n) {
+          series[k][n].forEach(function (p) { maxV = Math.max(maxV, Number(p.value) || 0); });
+        });
+      });
+      Object.keys(series).forEach(function (k) {
+        Object.keys(series[k]).forEach(function (n) {
+          var pts = series[k][n];
+          if (pts.length < 2) return;
+          var w = 240, h = 60;
+          var poly = pts.map(function (p, i) {
+            var x = i / (pts.length - 1) * w;
+            var y = h - (Number(p.value) || 0) / (maxV || 1) * h;
+            return x.toFixed(1) + ',' + y.toFixed(1);
+          }).join(' ');
+          result.appendChild(el('div', 'form-label', k + ' · ' + n + '（' + pts.length + ' runs）'));
+          var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', w); svg.setAttribute('height', h);
+          var pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          pl.setAttribute('points', poly);
+          pl.setAttribute('fill', 'none');
+          pl.setAttribute('stroke', 'var(--accent, #7aa2f7)');
+          pl.setAttribute('stroke-width', '2');
+          svg.appendChild(pl);
+          result.appendChild(svg);
+        });
+      });
+    } else if (ev.name === 'zotero_status') {
+      state.zoteroSynced = (r.cards || []).filter(function (c) { return c.in_zotero; })
+        .map(function (c) { return c.title; });
+      result.appendChild(el('div', 'form-label',
+        'Zotero 同步状态：' + r.synced + ' / ' + r.count + ' 已在库'));
+      (r.cards || []).forEach(function (c) {
+        result.appendChild(el('div', 'overlay-item',
+          (c.in_zotero ? '✅ ' : '⬜ ') + c.title));
+      });
     } else if (ev.name === 'deadline_list') {
       state.deadlines = r.deadlines || [];
       (r.deadlines || []).forEach(function (d) {
@@ -1491,6 +1535,15 @@
       var pre = el('pre', 'review-result');
       pre.textContent = (r.markdown || '').slice(0, 1500);
       result.appendChild(pre);
+      var cp = el('button', 'tool-action', '复制报告 Markdown');
+      cp.type = 'button';
+      cp.addEventListener('click', function () {
+        copyText(r.markdown || '', function (ok) {
+          cp.textContent = ok ? '已复制' : '复制失败';
+          setTimeout(function () { cp.textContent = '复制报告 Markdown'; }, 1200);
+        });
+      });
+      result.appendChild(cp);
     }
   }
 
@@ -1550,8 +1603,13 @@
       listBtn.addEventListener('click', function () {
         labRun('experiment_list', {}, listBtn);
       });
+      var trendBtn = el('button', 'form-run', '趋势曲线');
+      trendBtn.type = 'button';
+      trendBtn.addEventListener('click', function () {
+        labRun('experiment_report', {}, trendBtn);
+      });
       body.appendChild(nameIn); body.appendChild(resIn);
-      actions.appendChild(logBtn); actions.appendChild(listBtn);
+      actions.appendChild(logBtn); actions.appendChild(listBtn); actions.appendChild(trendBtn);
     });
     if (state.backend && state.backend.runTool) {
       state.labPendingTool = 'experiment_list';

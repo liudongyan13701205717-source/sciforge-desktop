@@ -1,8 +1,8 @@
-"""工具实现（119 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（122 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ d8ba856649b345a6946249ed5e88ec5a24fd38b6
-生成日期：2026-12-19T12:01:31Z
+源：sciforge/sciforge/server.py @ b1afa76260539cf9e6186839dd8ab900f6bf3ecc
+生成日期：2026-12-19T12:22:56Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1798,6 +1798,50 @@ def experiment_compare(names: list = None) -> dict:
     from core.workbench import lab as _impl
 
     return _impl.experiment_compare(names)
+
+
+def arxiv_pipeline(query: str, limit: int = 5, download_top: bool = False) -> dict:
+    """一键链：arXiv 检索 →（可选）下载第一篇 PDF → 结果可接 parse/引用提取。
+
+    Args:
+        query: 检索词。
+        limit: 结果上限 1-20，默认 5。
+        download_top: 是否下载第一篇 PDF（默认 false）。
+
+    Returns:
+        dict：{ok, results, count, download?, pdf_path?}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.arxiv_pipeline(query, limit=limit, download_top=download_top)
+
+
+def experiment_report(names: list = None) -> dict:
+    """实验报告：对比表 + 趋势数据（每次 run 的指标时间序列，供画曲线）。
+
+    Args:
+        names: 实验名列表（缺省=全部）。
+
+    Returns:
+        dict：{ok, compare, series: {metric: {name: [{at, value}]}}, total_runs}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.experiment_report(names)
+
+
+def zotero_status(cards: list) -> dict:
+    """双向同步状态：比对工作台卡片与 Zotero 库（DOI/标题），标记已同步项。
+
+    Args:
+        cards: 工作台文献卡片列表。
+
+    Returns:
+        dict：{ok, count, synced, cards: [{title, in_zotero}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.zotero_status(cards)
 
 
 def research_templates() -> dict:

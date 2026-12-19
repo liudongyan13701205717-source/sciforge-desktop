@@ -42,9 +42,11 @@ SAFE_CALLS = {
     "bibtex_from_metadata": {"title": "T", "authors": "Zhang, S.", "year": "2024"},
     "review_prompt": {"text": "短文", "claim_strength": {"claims": 1}},
     "session_search": {"query": "x"},
-    "fs_write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "sciforge verify"},
-    "fs_read": {"path": str(_TMP_DIR / "verify_write.txt")},
-    "fs_list": {"path": str(_TMP_DIR)},
+    "write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "第一行\n第二行"},
+    "read": {"path": str(_TMP_DIR / "verify_write.txt")},
+    "edit": {"path": str(_TMP_DIR / "verify_write.txt"), "old_string": "第二行", "new_string": "第 2 行"},
+    "glob": {"pattern": "*.txt", "path": str(_TMP_DIR)},
+    "grep": {"pattern": "第", "path": str(_TMP_DIR)},
     "web_fetch": {"url": "https://example.invalid/offline-probe"},
     "web_search": {"query": "  "},
 }
@@ -69,7 +71,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 89")
+            print(f"发现工具: {len(names)} / 92")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:
@@ -92,7 +94,7 @@ async def main() -> int:
             print(f"安全子集真调用: {ok}/{len(SAFE_CALLS)} 通过")
             for name, why in bad:
                 print(f"  FAIL {name}: {why}")
-            return 0 if len(names) == 89 and not bad else 1
+            return 0 if len(names) == 92 and not bad else 1
 
 
 if __name__ == "__main__":

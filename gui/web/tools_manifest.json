@@ -1,8 +1,8 @@
 {
   "generated_by": "scripts/gen_tools_manifest.py",
-  "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0",
-  "generated_at": "2026-12-19T08:23:37Z",
-  "count": 89,
+  "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e",
+  "generated_at": "2026-12-19T09:24:49Z",
+  "count": 92,
   "tools": [
     {
       "name": "reproduce_paper",
@@ -25,7 +25,7 @@
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "reproduce_status",
@@ -41,7 +41,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "write_section",
@@ -78,7 +78,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "export_document",
@@ -101,7 +101,7 @@
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "get_deliverables",
@@ -117,7 +117,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "ideate_paper",
@@ -140,7 +140,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "inject_results",
@@ -170,7 +170,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "research_verdict",
@@ -186,7 +186,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "research_plan",
@@ -209,7 +209,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "literature_review",
@@ -232,7 +232,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "auto_title_abstract",
@@ -248,7 +248,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "peer_review",
@@ -264,7 +264,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "venue_suggest",
@@ -287,7 +287,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "paper_polish",
@@ -310,7 +310,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "compare_metrics",
@@ -347,7 +347,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "check_novelty",
@@ -370,7 +370,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "package_submission",
@@ -393,7 +393,7 @@
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "citation_landscape",
@@ -416,7 +416,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "project_memory",
@@ -460,7 +460,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "review_code",
@@ -476,7 +476,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "science_list_dbs",
@@ -492,7 +492,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "science_search",
@@ -522,7 +522,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "science_fetch",
@@ -552,7 +552,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "science_cross_lookup",
@@ -582,7 +582,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "science_batch_search",
@@ -612,7 +612,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "ref_to_bibtex",
@@ -628,7 +628,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "batch_ref_export",
@@ -644,7 +644,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "recommend_papers",
@@ -674,7 +674,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "run_panel",
@@ -746,7 +746,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "validate_review_intake",
@@ -762,7 +762,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "select_reporting_guidelines",
@@ -792,7 +792,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "validate_claims_evidence",
@@ -815,7 +815,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "review_panel_intake",
@@ -831,7 +831,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "select_guidelines",
@@ -861,7 +861,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "claims_evidence_matrix",
@@ -884,7 +884,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "verify",
@@ -907,7 +907,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "gate_2_5",
@@ -923,7 +923,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "gate_4_5",
@@ -939,7 +939,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "run_gates",
@@ -955,7 +955,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "request_bypass",
@@ -978,7 +978,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "build_passport",
@@ -1050,7 +1050,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "journal_fit",
@@ -1073,7 +1073,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "list_disciplines",
@@ -1089,7 +1089,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "get_discipline",
@@ -1105,7 +1105,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "prisma_review",
@@ -1170,7 +1170,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "convert_citation",
@@ -1193,7 +1193,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "convert_citation_all",
@@ -1209,7 +1209,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "revision_coach",
@@ -1232,7 +1232,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "rebuttal_audit",
@@ -1262,7 +1262,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "detect_style",
@@ -1278,7 +1278,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "claim_strength",
@@ -1294,7 +1294,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "calibrate_style",
@@ -1310,7 +1310,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "score_style_text",
@@ -1333,7 +1333,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "verify_citation",
@@ -1349,7 +1349,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "verify_claim",
@@ -1379,7 +1379,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "verify_reference_list",
@@ -1395,7 +1395,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "paper_metadata",
@@ -1411,7 +1411,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "citation_graph",
@@ -1434,7 +1434,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "download_paper_pdf",
@@ -1457,7 +1457,7 @@
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "scout_topic",
@@ -1480,7 +1480,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "scout_compare",
@@ -1503,7 +1503,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "rag_answer",
@@ -1533,7 +1533,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "rag_sources",
@@ -1556,7 +1556,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "find_code_for_paper",
@@ -1579,7 +1579,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "link_papers_to_code",
@@ -1602,7 +1602,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "retraction_watch",
@@ -1632,7 +1632,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "citation_context",
@@ -1655,7 +1655,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "evidence_alert",
@@ -1706,7 +1706,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "discovery_curve",
@@ -1757,7 +1757,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "credibility_score",
@@ -1780,7 +1780,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "blinded_screening",
@@ -1817,7 +1817,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "grounded_compose",
@@ -1854,7 +1854,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "screening_audit",
@@ -1898,7 +1898,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "evidence_grade",
@@ -1928,7 +1928,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "screening_triage",
@@ -1958,104 +1958,250 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
-      "name": "fs_read",
+      "name": "read",
       "group": "通用能力",
-      "summary": "读取本地文本文件（UTF-8，默认上限 1MB，超限截断）。",
+      "summary": "读文件或目录（OpenCode read 语义）。",
       "params": [
         {
           "name": "path",
           "type": "str",
           "required": true,
           "default": null,
-          "desc": "文件路径（支持 ~ 展开）。"
+          "desc": "文件或目录路径。"
         },
         {
-          "name": "max_bytes",
+          "name": "offset",
           "type": "int",
           "required": false,
-          "default": 1048576,
-          "desc": "最大读取字节数，默认 1048576。"
+          "default": 1,
+          "desc": "起始行/条目（1 基），默认 1。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 2000,
+          "desc": "最大行数/条目数（默认且上限 2000）。"
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
-      "name": "fs_write",
+      "name": "write",
       "group": "通用能力",
-      "summary": "写入本地文本文件（UTF-8，自动建父目录，已有文件覆盖）。",
+      "summary": "写文件到本地文件系统，已存在则覆盖（OpenCode write 语义）。",
       "params": [
         {
           "name": "path",
           "type": "str",
           "required": true,
           "default": null,
-          "desc": "目标文件路径（支持 ~ 展开）。"
+          "desc": "目标文件路径。"
         },
         {
           "name": "content",
           "type": "str",
           "required": true,
           "default": null,
-          "desc": "要写入的文本内容。"
+          "desc": "要写入的内容。"
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
-      "name": "fs_list",
+      "name": "edit",
       "group": "通用能力",
-      "summary": "列目录内容（文件/子目录、大小；depth 1-2，最多 500 项）。",
+      "summary": "精确查找替换文件内容（OpenCode edit 语义）。",
       "params": [
         {
           "name": "path",
           "type": "str",
-          "required": false,
-          "default": ".",
-          "desc": "目录路径，默认当前目录。"
+          "required": true,
+          "default": null,
+          "desc": "要编辑的文件。"
         },
         {
-          "name": "depth",
+          "name": "old_string",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "查找并替换的精确文本。"
+        },
+        {
+          "name": "new_string",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "替换为的文本（必须与 old_string 不同）。"
+        },
+        {
+          "name": "replace_all",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "替换全部出现；默认 false（要求唯一命中）。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
+    },
+    {
+      "name": "shell",
+      "group": "通用能力",
+      "summary": "执行 shell 命令（OpenCode shell 语义；需审批）。",
+      "params": [
+        {
+          "name": "command",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "shell 命令串。"
+        },
+        {
+          "name": "workdir",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "工作目录；默认当前目录。尽量在此参数指定而非命令内 cd。"
+        },
+        {
+          "name": "timeout_ms",
           "type": "int",
           "required": false,
-          "default": 1,
-          "desc": "递归深度 1 或 2，默认 1。"
+          "default": 120000,
+          "desc": "超时毫秒（1000-600000），默认 120000。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
+    },
+    {
+      "name": "glob",
+      "group": "通用能力",
+      "summary": "按 glob 模式匹配文件（OpenCode glob 语义；`**` 跨层级）。",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "glob 模式（如 \"**/*.ts\"）。"
+        },
+        {
+          "name": "path",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "搜索目录；默认当前目录。"
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "包含隐藏文件/目录（默认 false）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 100,
+          "desc": "最大返回数（默认 100，上限 1000）。"
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
+    },
+    {
+      "name": "grep",
+      "group": "通用能力",
+      "summary": "递归搜索文件内容，正则或字面量（OpenCode grep 语义）。",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "正则或字面文本。"
+        },
+        {
+          "name": "path",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "搜索的文件或目录；默认当前目录。"
+        },
+        {
+          "name": "include",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "文件名 glob 过滤（如 \"*.py\" 或 \"*.{ts,tsx}\"）。"
+        },
+        {
+          "name": "literal",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "true 时按字面量匹配（默认 false）。"
+        },
+        {
+          "name": "case_sensitive",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "大小写敏感（默认 false）。"
+        },
+        {
+          "name": "context",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "desc": "每条命中附带上下文行数（0-5，默认 0）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "web_fetch",
       "group": "通用能力",
-      "summary": "抓取任意 http(s) 网页 → 正文文本（HTML 剥标签；JSON/纯文本原样；上限 2MB）。",
+      "summary": "抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。",
       "params": [
         {
           "name": "url",
           "type": "str",
           "required": true,
           "default": null,
-          "desc": "http/https URL。"
+          "desc": "HTTP/HTTPS URL。"
         },
         {
           "name": "timeout",
           "type": "int",
           "required": false,
           "default": 30,
-          "desc": "超时秒数（5-60），默认 30。"
+          "desc": "超时秒数（5-120），默认 30。"
+        },
+        {
+          "name": "format",
+          "type": "str",
+          "required": false,
+          "default": "markdown",
+          "desc": "text / markdown / html，默认 markdown。"
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "web_search",
       "group": "通用能力",
-      "summary": "通用网页搜索（DuckDuckGo HTML 端点，免 API key）。",
+      "summary": "通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。",
       "params": [
         {
           "name": "query",
@@ -2073,7 +2219,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "research_templates",
@@ -2081,7 +2227,7 @@
       "summary": "列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。",
       "params": [],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "research_template",
@@ -2097,7 +2243,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "latex_outline",
@@ -2113,7 +2259,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "bibtex_from_metadata",
@@ -2157,7 +2303,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "review_prompt",
@@ -2187,7 +2333,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "session_search",
@@ -2210,7 +2356,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "lean_check",
@@ -2233,7 +2379,7 @@
         }
       ],
       "needs_approval": true,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "lean_scaffold",
@@ -2256,7 +2402,7 @@
         }
       ],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     },
     {
       "name": "lean_capable_disciplines",
@@ -2264,7 +2410,7 @@
       "summary": "列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。",
       "params": [],
       "needs_approval": false,
-      "source_commit": "59d7933a9c059f32c316de60bf295b4700c5fef0"
+      "source_commit": "affd7188182b39a5d4b99ccad25695e0898fce2e"
     }
   ]
 }

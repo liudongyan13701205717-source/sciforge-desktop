@@ -73,7 +73,7 @@ def test_skill_install_list_read(ext_home):
 
 def test_registry_injects_desktop_tools():
     m = tr._manifest()
-    assert m["count"] == 95  # 89 core + 6 桌面专有
+    assert m["count"] == 98  # 92 core + 6 桌面专有
     infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
     assert len(infra) == 6
     assert all(t["source_commit"] == "desktop-local" for t in infra)
@@ -89,8 +89,8 @@ def test_dispatch_routes_core_and_desktop(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_ext, "_SKILLS_DIR", tmp_path / "skills")
     # core 路径（tool_impls_gen）
     p = tmp_path / "f.txt"
-    assert tr.dispatch("fs_write", {"path": str(p), "content": "x"})["ok"] is True
-    assert tr.dispatch("fs_read", {"path": str(p)})["result"]["content"] == "x"
+    assert tr.dispatch("write", {"path": str(p), "content": "x"})["ok"] is True
+    assert tr.dispatch("read", {"path": str(p)})["result"]["content"].endswith("1: x")
     # 桌面专有路径（agent_ext）
     r = tr.dispatch("mcp_server_install",
                     {"name": "via-registry", "command": "python -m x"})
@@ -102,7 +102,8 @@ def test_dispatch_routes_core_and_desktop(tmp_path, monkeypatch):
     assert tr.dispatch("definitely_not_a_tool", {})["ok"] is False
 
 
-def test_fs_write_needs_approval_in_manifest():
-    """fs_write（core）已被列入审批集。"""
-    entry = tr.tool_entry("fs_write")
-    assert entry is not None and entry["needs_approval"] is True
+def test_write_edit_shell_need_approval_in_manifest():
+    """write/edit/shell（core 变更类）已列入审批集。"""
+    for name in ("write", "edit", "shell"):
+        entry = tr.tool_entry(name)
+        assert entry is not None and entry["needs_approval"] is True, name

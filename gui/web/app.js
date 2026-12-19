@@ -1428,6 +1428,11 @@
       injectBtn.id = 'review-inject-btn';
       injectBtn.addEventListener('click', injectReviewToChat);
       results.appendChild(injectBtn);
+      var deepBtn = el('button', 'form-run', '深度审稿（LLM 全文）');
+      deepBtn.type = 'button';
+      deepBtn.id = 'review-deep-btn';
+      deepBtn.addEventListener('click', deepReviewLlm);
+      results.appendChild(deepBtn);
     }
   }
 
@@ -1450,6 +1455,28 @@
       addAssistant(md);
       showStatus('● 已注入（演示模式）', 'ok');
     }
+  }
+
+  function deepReviewLlm() {
+    var btn = document.getElementById('review-deep-btn');
+    var text = state.reviewText || '';
+    if (!text.trim()) { showStatus('● 无原文可深度审稿', 'working'); return; }
+    if (!(state.backend && state.backend.sendMessage)) {
+      showStatus('● 演示模式无 LLM · 本地双视角结果已可用', 'working');
+      return;
+    }
+    var LIMIT = 32000;
+    var full = text.length > LIMIT ? text.slice(0, LIMIT) : text;
+    var truncated = text.length > LIMIT;
+    var r = state.reviewResults;
+    var prompt = '请作为审稿人对下述全文做深度审稿：先给出 3 个最关键的问题（含定位），再给结构性与'
+      + '可复现性评价，最后给出可执行的修改清单。\n\n'
+      + '【本地双视角预分析】\n- 主张强度：' + JSON.stringify(r.claim_strength || {})
+      + '\n- 文体检测：' + JSON.stringify(r.detect_style || {}) + '\n\n'
+      + '【全文' + (truncated ? '（已截断至 32k 字符）' : '') + '】\n' + full;
+    if (btn) { btn.disabled = true; btn.textContent = '已发送 ✓'; }
+    state.backend.sendMessage(prompt);
+    showStatus('● 深度审稿已发入对话', 'ok');
   }
 
   /* tool_card 事件里接管审稿队列工具的结果 */

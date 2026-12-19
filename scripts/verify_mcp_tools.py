@@ -33,6 +33,12 @@ SAFE_CALLS = {
     "convert_citation": {"bibtex": "@article{a2024, title={T}, author={A}, year={2024}}"},
     "compare_metrics": {"paper_id": "p1", "tasks": ["t1"]},
     "score_style_text": {"text": "实验结果表明性能显著提升。"},
+    "research_templates": {},
+    "research_template": {"id": "methods-paper"},
+    "latex_outline": {"tex": "\\section{A}\n\\subsection{B}"},
+    "bibtex_from_metadata": {"title": "T", "authors": "Zhang, S.", "year": "2024"},
+    "review_prompt": {"text": "短文", "claim_strength": {"claims": 1}},
+    "session_search": {"query": "x"},
 }
 
 
@@ -55,7 +61,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 78")
+            print(f"发现工具: {len(names)} / 84")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:
@@ -78,7 +84,7 @@ async def main() -> int:
             print(f"安全子集真调用: {ok}/{len(SAFE_CALLS)} 通过")
             for name, why in bad:
                 print(f"  FAIL {name}: {why}")
-            return 0 if len(names) == 78 and not bad else 1
+            return 0 if len(names) == 84 and not bad else 1
 
 
 if __name__ == "__main__":

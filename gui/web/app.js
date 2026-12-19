@@ -438,6 +438,39 @@
     scrollBottom();
   }
 
+  var cardById = {};  // T25-2：id → 卡片元素（原地更新 running→done）
+
+  function upsertToolCard(ev) {
+    if (ev.id && cardById[ev.id]) return updateToolCard(cardById[ev.id], ev);
+    var card = addToolCard(ev);
+    if (ev.id) {
+      cardById[ev.id] = card;
+      var keys = Object.keys(cardById);
+      if (keys.length > 400) delete cardById[keys[0]];
+    }
+    return card;
+  }
+
+  function updateToolCard(card, ev) {
+    var statusText = card.querySelector('.tool-status-text');
+    var status = card.querySelector('.tool-status');
+    if (statusText) statusText.textContent = ev.ok === null ? '运行中' : (ev.ok ? '完成' : '失败');
+    if (status) {
+      clear(status);
+      if (ev.ok === null) status.appendChild(el('span', 'tool-running', '●'));
+      else status.appendChild(el('span', ev.ok ? 'tool-ok' : 'tool-err', ev.ok ? '✓' : '✗'));
+    }
+    var out = card.querySelector('.tool-output');
+    if (out && ev.ok !== null) {
+      clear(out);
+      renderOutputInto(out, formatResult(ev.result), card);
+    }
+    if (ev.ok !== null && ev.ms !== undefined && statusText) {
+      statusText.textContent = (ev.ok ? '完成 · ' + ev.ms + 'ms' : '失败 · ' + ev.ms + 'ms');
+    }
+    return card;
+  }
+
   function addToolCard(ev) {
     flushDelta();
     var card = el('div', 'tool-card');
@@ -637,7 +670,45 @@
     addLitCard({ title: query, doi: isDoi ? query : '', verified: false });
   }
 
+  function importBibFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || '');
+      if (!text.trim()) { showStatus('✗ .bib 文件为空', 'err'); return; }
+      if (!(state.backend && state.backend.runTool)) {
+        showStatus('● 演示模式无法导入 · 请连接后端', 'working');
+        return;
+      }
+      state.bibImportPending = true;
+      state.backend.runTool('bibtex_import', JSON.stringify({ bibtex_text: text }));
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
   function handleToolCardForLit(ev) {
+    if (state.bibImportPending && ev.name === 'bibtex_import') {
+      state.bibImportPending = false;
+      if (ev.ok && ev.result && ev.result.cards) {
+        var n = 0;
+        ev.result.cards.forEach(function (c) {
+          if (state.litCards.some(function (x) { return x.title === c.title; })) return;
+          state.litCards.unshift({
+            title: c.title, authors: c.authors, year: c.year, venue: c.venue,
+            doi: c.doi, verified: true, key: c.key,
+          });
+          n += 1;
+        });
+        if (state.litCards.length > 100) state.litCards.length = 100;
+        saveLit();
+        _lsSet('sciforge.lit', JSON.stringify(state.litCards));
+        renderLit();
+        showStatus('● 导入 ' + n + ' 条文献（' + (ev.result.count - n) + ' 条重复跳过）', 'ok');
+      } else {
+        showStatus('✗ 导入失败 · ' + (ev.error || '解析失败'), 'err');
+      }
+      return;
+    }
     if (!state.litPending) return;
     if (ev.kind !== 'tool_card') return;
     var pending = state.litPending;
@@ -1026,10 +1097,14 @@
     var yes = el('button', 'form-run', 'y 允许');
     yes.type = 'button';
     yes.addEventListener('click', approveYes);
+    var always = el('button', 'form-run', 'a 本会话都允许');
+    always.type = 'button';
+    always.addEventListener('click', approveAlways);
     var no = el('button', 'form-cancel', 'n 拒绝');
     no.type = 'button';
     no.addEventListener('click', approveNo);
     actions.appendChild(yes);
+    actions.appendChild(always);
     actions.appendChild(no);
     state.approval = { name: tool.name, args: args, feedback: feedback, callId: callId || '' };
     yes.focus();
@@ -1041,6 +1116,18 @@
     closeOverlays();
     if (a.callId && state.backend && state.backend.approve) {
       state.backend.approve(a.callId, true);
+      return;
+    }
+    dispatchTool(a.name, a.args);
+  }
+
+  function approveAlways() {
+    var a = state.approval;
+    if (!a) return;
+    closeOverlays();
+    if (a.callId && state.backend && state.backend.approve) {
+      state.backend.approve(a.callId, true, true);
+      showStatus('● 本会话内 ' + a.name + ' 不再询问', 'ok');
       return;
     }
     dispatchTool(a.name, a.args);
@@ -1363,6 +1450,15 @@
     ta.placeholder = '粘贴论文段落…';
     row.appendChild(ta);
     body.appendChild(row);
+    var crow = el('div', 'form-row');
+    crow.appendChild(el('label', 'form-label', '审稿意见（每行一条，供逐句对照）'));
+    var cta = document.createElement('textarea');
+    cta.id = 'review-comments';
+    cta.className = 'form-textarea';
+    cta.rows = 3;
+    cta.placeholder = '例如：\n实验规模太小\n缺少与 SOTA 的对比';
+    crow.appendChild(cta);
+    body.appendChild(crow);
     var results = el('div', 'paper-sections');
     results.id = 'review-results';
     body.appendChild(results);
@@ -1428,11 +1524,23 @@
       injectBtn.id = 'review-inject-btn';
       injectBtn.addEventListener('click', injectReviewToChat);
       results.appendChild(injectBtn);
+      state.reviewComments = String((document.getElementById('review-comments') || {}).value || '')
+        .split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
       var deepBtn = el('button', 'form-run', '深度审稿（LLM 全文）');
       deepBtn.type = 'button';
       deepBtn.id = 'review-deep-btn';
       deepBtn.addEventListener('click', deepReviewLlm);
       results.appendChild(deepBtn);
+    }
+    if (state.reviewText && state.reviewText.trim() && !document.getElementById('review-align-btn')) {
+      var alignBtn = el('button', 'form-run', '意见逐句对照原文');
+      alignBtn.type = 'button';
+      alignBtn.id = 'review-align-btn';
+      alignBtn.addEventListener('click', alignReviewSentences);
+      results.appendChild(alignBtn);
+      var alignHost = el('div', 'review-align-host');
+      alignHost.id = 'review-align-host';
+      results.appendChild(alignHost);
     }
   }
 
@@ -1477,6 +1585,53 @@
     if (btn) { btn.disabled = true; btn.textContent = '已发送 ✓'; }
     state.backend.sendMessage(prompt);
     showStatus('● 深度审稿已发入对话', 'ok');
+  }
+
+  function alignReviewSentences() {
+    var host = document.getElementById('review-align-host');
+    if (!host) return;
+    clear(host);
+    var comments = (state.reviewComments || []).filter(function (c) { return (c || '').trim(); });
+    if (!comments.length) {
+      host.appendChild(el('div', 'sb-empty',
+        '无可对照意见 · 在下方意见框每行一条，或先跑本地双视角'));
+      return;
+    }
+    var btn = document.getElementById('review-align-btn');
+    if (!(state.backend && state.backend.runTool)) {
+      host.appendChild(el('div', 'sb-empty', '● 演示模式无法对照（需后端跑 review_align）'));
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '对照中…'; }
+    state.reviewAlignPending = true;
+    state.backend.runTool('review_align', JSON.stringify({
+      text: state.reviewText, comments: comments,
+    }));
+  }
+
+  function handleToolCardForAlign(ev) {
+    if (!state.reviewAlignPending || ev.name !== 'review_align') return;
+    state.reviewAlignPending = false;
+    var btn = document.getElementById('review-align-btn');
+    if (btn) { btn.disabled = false; btn.textContent = '意见逐句对照原文'; }
+    var host = document.getElementById('review-align-host');
+    if (!host) return;
+    clear(host);
+    if (!ev.ok) {
+      host.appendChild(el('div', 'sb-empty', '✗ 对照失败 · ' + (ev.error || '')));
+      return;
+    }
+    (ev.result.alignments || []).forEach(function (a) {
+      var row = el('div', 'align-row');
+      row.appendChild(el('div', 'align-comment', '#' + (a.index + 1) + ' ' + a.comment));
+      var sent = el('div', 'align-sentence' + (a.weak ? ' weak' : ''));
+      sent.appendChild(el('span', 'align-line', 'L' + (a.line + 1)));
+      sent.appendChild(el('span', null, a.sentence));
+      row.appendChild(sent);
+      row.appendChild(el('div', 'align-score',
+        '重合度 ' + a.score + (a.weak ? ' · 低分请人工确认' : '')));
+      host.appendChild(row);
+    });
   }
 
   /* tool_card 事件里接管审稿队列工具的结果 */
@@ -1677,6 +1832,7 @@
   }
 
   function onSessionLoaded(json) {
+    cardById = {};  // T25-2：换会话丢弃卡片映射
     var session = _parse(json);
     state.currentSession = session && session.session_id ? session.session_id : null;
     clear(chat);
@@ -1767,6 +1923,72 @@
     host.appendChild(el('div', 'form-desc', days[0] + ' → ' + days[days.length - 1] + ' · 峰值 ' + max + ' 条/日'));
   }
 
+  function renderSwimlanes(timeline) {
+    /* T26-2：工具按 manifest 分组 → 泳道（每行一组，按日块）。零依赖。 */
+    var host = document.getElementById('dash-lanes') ||
+      (function () {
+        var d = el('div', null);
+        d.id = 'dash-lanes';
+        var bars = document.getElementById('dash-bars');
+        if (bars && bars.parentNode) bars.parentNode.insertBefore(d, bars.nextSibling);
+        else return null;
+        return d;
+      })();
+    if (!host) return;
+    clear(host);
+    var groupOf = {};
+    (state.manifest && state.manifest.tools || []).forEach(function (t) {
+      groupOf[t.name] = t.group || '其他';
+    });
+    var byGroupDay = {};
+    timeline.forEach(function (m) {
+      if (m.t !== 'tool') return;
+      var g = groupOf[m.name] || '其他';
+      var day = (m.ts || '').slice(0, 10) || '—';
+      if (!byGroupDay[g]) byGroupDay[g] = {};
+      byGroupDay[g][day] = (byGroupDay[g][day] || 0) + 1;
+    });
+    var groups = Object.keys(byGroupDay);
+    if (!groups.length) return;
+    var days = {};
+    timeline.forEach(function (m) { var d = (m.ts || '').slice(0, 10); if (d) days[d] = 1; });
+    var dayList = Object.keys(days).sort();
+    if (!dayList.length) return;
+    var max = 1;
+    groups.forEach(function (g) {
+      dayList.forEach(function (d) { max = Math.max(max, byGroupDay[g][d] || 0); });
+    });
+    var table = el('div', 'lane-table');
+    var head = el('div', 'lane-row lane-head');
+    head.appendChild(el('span', 'lane-label', '工具族 × 日'));
+    dayList.forEach(function (d) {
+      head.appendChild(el('span', 'lane-day', d.slice(5)));
+    });
+    table.appendChild(head);
+    groups.sort(function (a, b) {
+      var ta = 0, tb = 0;
+      dayList.forEach(function (d) { ta += byGroupDay[a][d] || 0; tb += byGroupDay[b][d] || 0; });
+      return tb - ta;
+    }).forEach(function (g) {
+      var row = el('div', 'lane-row');
+      row.appendChild(el('span', 'lane-label', g));
+      dayList.forEach(function (d) {
+        var v = byGroupDay[g][d] || 0;
+        var cell = el('span', 'lane-cell');
+        if (v) {
+          var bar = el('span', 'lane-bar');
+          bar.style.opacity = String(0.25 + 0.75 * (v / max));
+          bar.style.height = Math.max(6, 18 * v / max) + 'px';
+          bar.title = g + ' · ' + d + ' · ' + v + ' 次';
+          cell.appendChild(bar);
+        }
+        row.appendChild(cell);
+      });
+      table.appendChild(row);
+    });
+    host.appendChild(table);
+  }
+
   function renderDashboard(doc) {
     var host = document.getElementById('project-dashboard');
     if (!host) return;
@@ -1787,6 +2009,7 @@
       if (m.t === 'tool') toolBy[m.name || '(unknown)'] = (toolBy[m.name || '(unknown)'] || 0) + 1;
     });
     renderTrendLine(timeline);
+    renderSwimlanes(timeline);
     var verified = timeline.filter(function (m) {
       return m.t === 'tool' && m.ok === true;
     }).length;
@@ -1847,9 +2070,10 @@
         onToolStatus(ev);
         break;
       case 'tool_card':
-        state.currentCard = addToolCard(ev);
+        state.currentCard = upsertToolCard(ev);
         state.running = true;
         handleToolCardForLit(ev);
+        handleToolCardForAlign(ev);
         handleToolCardForReview(ev);
         break;
       case 'approval':
@@ -2112,6 +2336,7 @@
 
   function onApprovalKey(e) {
     if (e.key === 'Escape' || e.key === 'n' || e.key === 'N') { approveNo(); e.preventDefault(); return; }
+    if (e.key === 'a' || e.key === 'A') { approveAlways(); e.preventDefault(); return; }
     if (e.key === 'Enter' || e.key === 'y' || e.key === 'Y') { approveYes(); e.preventDefault(); }
   }
 
@@ -2243,6 +2468,15 @@
     if (settingsBtn) settingsBtn.addEventListener('click', openSettingsForm);
     var litBtn = document.getElementById('lit-add-btn');
     if (litBtn) litBtn.addEventListener('click', addLitFromInput);
+    var bibBtn = document.getElementById('lit-bib-btn');
+    if (bibBtn) bibBtn.addEventListener('click', function () {
+      document.getElementById('lit-bib-file').click();
+    });
+    var bibFile = document.getElementById('lit-bib-file');
+    if (bibFile) bibFile.addEventListener('change', function () {
+      importBibFile(bibFile.files && bibFile.files[0]);
+      bibFile.value = '';
+    });
     var litInput = document.getElementById('lit-input');
     if (litInput) litInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); addLitFromInput(); }

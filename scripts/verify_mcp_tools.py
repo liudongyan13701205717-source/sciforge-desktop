@@ -49,6 +49,10 @@ SAFE_CALLS = {
     "grep": {"pattern": "第", "path": str(_TMP_DIR)},
     "web_fetch": {"url": "https://example.invalid/offline-probe"},
     "web_search": {"query": "  "},
+    "skill_list": {},
+    "skill_read": {"name": "nope"},
+    "bibtex_import": {"bibtex_text": "@article{a, title = {T}, year = 2024}"},
+    "review_align": {"text": "句子一。句子二。", "comments": ["句子"]},
 }
 
 
@@ -71,7 +75,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 92")
+            print(f"发现工具: {len(names)} / 96")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:
@@ -94,7 +98,7 @@ async def main() -> int:
             print(f"安全子集真调用: {ok}/{len(SAFE_CALLS)} 通过")
             for name, why in bad:
                 print(f"  FAIL {name}: {why}")
-            return 0 if len(names) == 92 and not bad else 1
+            return 0 if len(names) == 96 and not bad else 1
 
 
 if __name__ == "__main__":

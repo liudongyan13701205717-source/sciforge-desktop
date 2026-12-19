@@ -73,14 +73,16 @@ def test_skill_install_list_read(ext_home):
 
 def test_registry_injects_desktop_tools():
     m = tr._manifest()
-    assert m["count"] == 98  # 92 core + 6 桌面专有
+    assert m["count"] == 102  # 96 core + 6 桌面专有
     infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
     assert len(infra) == 6
     assert all(t["source_commit"] == "desktop-local" for t in infra)
     approval = {t["name"]: t["needs_approval"] for t in infra}
     assert approval == {"mcp_server_install": True, "mcp_server_list": False,
                         "mcp_server_remove": True, "skill_install": True,
-                        "skill_list": False, "skill_read": False}
+                        "skill_remove": True, "subagent": False}
+    names = {t["name"] for t in infra}
+    assert "skill_list" not in names and "skill_read" not in names  # 已升 core
 
 
 def test_dispatch_routes_core_and_desktop(tmp_path, monkeypatch):
@@ -95,6 +97,12 @@ def test_dispatch_routes_core_and_desktop(tmp_path, monkeypatch):
     r = tr.dispatch("mcp_server_install",
                     {"name": "via-registry", "command": "python -m x"})
     assert r["ok"] is True
+    # skill_list/skill_read 走 core（tool_impls_gen）
+    r = tr.dispatch("skill_list", {})
+    assert r["ok"] is True and "skills" in r["result"]
+    # subagent 无 prompt → 结构化报错
+    r = tr.dispatch("subagent", {})
+    assert r["ok"] is False and "prompt" in r["error"]
     # 参数校验仍生效（缺必填）
     r = tr.dispatch("skill_install", {"name": "n"})
     assert r["ok"] is False and "缺少必填参数" in r["error"]

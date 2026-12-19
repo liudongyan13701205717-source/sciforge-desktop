@@ -117,7 +117,10 @@ def test_agent_mode_tool_event_mapping(app, backend, rec, monkeypatch):
     backend.sendMessage("跑工具")
     _pump(app, backend)
     cards = rec.of_kind("tool_card")
-    assert cards and cards[0]["name"] == "list_disciplines" and cards[0]["ok"] is True
+    # T25-2：先 running（ok None）后终态，两张卡同 id
+    assert len(cards) == 2 and cards[0]["id"] == "c1" and cards[1]["id"] == "c1"
+    assert cards[0]["ok"] is None and cards[-1]["ok"] is True
+    assert cards[-1]["name"] == "list_disciplines"
 
 
 def test_needs_approval_gates_via_approval_event(app, backend, rec, monkeypatch):

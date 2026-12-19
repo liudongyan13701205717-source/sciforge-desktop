@@ -1,8 +1,8 @@
-"""工具实现（92 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（96 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ affd7188182b39a5d4b99ccad25695e0898fce2e
-生成日期：2026-12-19T09:24:49Z
+源：sciforge/sciforge/server.py @ 1ced7df22f99af4b95ba96da2811d4efc3eb0e86
+生成日期：2026-12-19T09:56:07Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1409,6 +1409,62 @@ def web_search(query: str, limit: int = 8) -> dict:
     from core.agent import web as _impl
 
     return _impl.search_web(query, limit=limit)
+
+
+def skill_list() -> dict:
+    """列出已安装 Skill（~/.sciforge-desktop/skills/；桌面 skill_install 安装）。
+
+    Returns:
+        dict：{ok, skills_dir, count, skills: [{name, description, path, chars}]}。
+    """
+    from core.workbench import skills as _impl
+
+    return _impl.list_skills()
+
+
+def skill_read(name: str) -> dict:
+    """读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。
+
+    Args:
+        name: Skill 名（见 skill_list）。
+
+    Returns:
+        dict：{ok, name, path, content} 或 {ok: False, error}。
+    """
+    from core.workbench import skills as _impl
+
+    return _impl.read_skill(name)
+
+
+def bibtex_import(bibtex_text: str) -> dict:
+    """解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。
+
+    自写解析器：@type{key, field = {value}}，支持嵌套花括号/引号值/数字值。
+
+    Args:
+        bibtex_text: .bib 文件内容（可多条目）。
+
+    Returns:
+        dict：{ok, count, cards: [{key, type, title, authors, year, venue, doi, bibtex}]}。
+    """
+    from core.workbench import bibtex_import as _impl
+
+    return _impl.import_bibtex(bibtex_text)
+
+
+def review_align(text: str, comments: list) -> dict:
+    """审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。
+
+    Args:
+        text: 原文全文。
+        comments: 审稿意见列表（字符串或 {text} 对象数组）。
+
+    Returns:
+        dict：{ok, alignments: [{comment, line, sentence, score, weak}], count, sentences}。
+    """
+    from core.workbench import align as _impl
+
+    return _impl.align_review(text, comments)
 
 
 def research_templates() -> dict:

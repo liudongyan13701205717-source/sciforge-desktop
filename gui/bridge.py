@@ -261,20 +261,32 @@ def _create_backend_class() -> type:
             return msgs[-100:]
 
         def _run_tool_gated(self, name: str, args: dict) -> dict:
-            """tool_runner：needs_approval 工具先过审批门（emit approval 事件）。"""
+            """tool_runner：needs_approval 工具先过审批门（emit approval 事件）。
+
+            T25-1：ask/allow/deny 三选一 + 「本会话都允许」记忆；
+            T25-2：派发前先 emit 带 id 的 running tool_card（前端原地更新）；
+            T25-3：subagent 由 bridge 拦截跑受限子回合。
+            """
+            if name == "subagent":
+                return self._run_subagent(args)
+            call_id = self._last_call_id or f"call-{name}-{int(time.time() * 1000)}"
             entry = tool_registry.tool_entry(name)
             if entry is not None and entry.get("needs_approval"):
-                call_id = self._last_call_id or f"call-{name}-{int(time.time() * 1000)}"
-                self.emit_event({"kind": "approval", "call_id": call_id, "name": name})
-                verdict = self._gate.request(call_id)
+                verdict = {"approved": True}
+                if not self._gate.allowed_now().__contains__(name):
+                    self.emit_event({"kind": "approval", "call_id": call_id, "name": name})
+                    verdict = self._gate.request(call_id, name=name)
                 if not verdict["approved"]:
                     self.emit_event({"kind": "tool_status", "name": name,
                                      "status": "✗ 已拒绝 · " + name})
-                    self.emit_event({"kind": "tool_card", "name": name, "args": args,
-                                     "ok": False, "error": "user declined"})
+                    self.emit_event({"kind": "tool_card", "id": call_id, "name": name,
+                                     "args": args, "ok": False, "error": "user declined"})
                     self._persist(chat_log.new_entry(
                         "tool", name=name, args=args, ok=False, result="user declined"))
                     return {"ok": False, "error": "user declined"}
+            # T25-2：running 状态卡（ok: null 前端渲染为「运行中」，按 id 原地更新）
+            self.emit_event({"kind": "tool_card", "id": call_id, "name": name,
+                             "args": args, "ok": None})
             started = time.perf_counter()
             res = tool_registry.dispatch(name, args)
             elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -282,7 +294,8 @@ def _create_backend_class() -> type:
             status = f"✓ 完成 · {elapsed_ms}ms" if ok else f"✗ {_first_line(res.get('error', ''))}"
             self.emit_event({"kind": "tool_status", "name": name, "status": status})
             self.emit_event({
-                "kind": "tool_card", "name": name, "args": args, "ok": ok, "ms": elapsed_ms,
+                "kind": "tool_card", "id": call_id, "name": name, "args": args,
+                "ok": ok, "ms": elapsed_ms,
                 **({"result": res.get("result")} if ok else {"error": res.get("error")}),
             })
             self._persist(chat_log.new_entry(
@@ -290,6 +303,36 @@ def _create_backend_class() -> type:
                 result=res.get("result") if ok else res.get("error"),
             ))
             return res
+
+        def _run_subagent(self, args: dict) -> dict:
+            """T25-3：subagent——受限子回合（只读科研工具，无嵌套 subagent）。"""
+            prompt = str((args or {}).get("prompt") or "").strip()
+            if not prompt:
+                return {"ok": False, "error": "prompt 为空"}
+            started = time.perf_counter()
+            self.emit_event({"kind": "tool_status", "name": "subagent",
+                             "status": "● 子任务运行中"})
+            child_manifest = {
+                "tools": [t for t in tool_registry.runtime_manifest()["tools"]
+                          if t["name"] not in ("subagent", "shell", "write", "edit")
+                          and not t.get("needs_approval")],
+            }
+            history = [{"t": "user", "text": prompt}]
+            collected: list[str] = []
+            try:
+                new_entries = run_agent_turn_fn(
+                    self._cfg, child_manifest, history,
+                    lambda n, a: {"ok": True, "result": tool_registry.dispatch(n, a)},
+                    lambda ev: None, threading.Event(), max_rounds=8)
+                collected = [e.get("text", "") for e in new_entries
+                             if e.get("t") == "assistant"]
+            except Exception as e:  # noqa: BLE001 —— 子任务失败转 error 结果
+                return {"ok": False, "error": f"subagent 失败: {type(e).__name__}: {str(e)[:120]}"}
+            final = "\n".join(t for t in collected if t.strip()).strip() or "（子任务无文本输出）"
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            self.emit_event({"kind": "tool_status", "name": "subagent",
+                             "status": f"✓ 子任务完成 · {elapsed_ms}ms"})
+            return {"ok": True, "result": {"summary": final[:4000], "ms": elapsed_ms}}
 
         def _on_llm_event(self, ev: tuple) -> None:
             """StreamEvent → appendEvent 映射（LLM 循环线程安全：只 emit 信号）。"""
@@ -353,10 +396,10 @@ def _create_backend_class() -> type:
             except OSError as e:
                 return f"ERR: {e}"
 
-        @Slot(str, bool)
-        def approve(self, call_id: str, ok: bool) -> None:
-            """审批裁决回填（y/n → ApprovalGate）。"""
-            self._gate.approve(call_id, ok)
+        @Slot(str, bool, bool)
+        def approve(self, call_id: str, ok: bool, always: bool = False) -> None:
+            """审批裁决回填（T25-1：y 允许 / a 本会话都允许 / n 拒绝）。"""
+            self._gate.approve(call_id, ok, always=always)
 
         @Slot(str)
         def saveSettings(self, settings_json: str) -> None:
@@ -531,6 +574,7 @@ def _create_backend_class() -> type:
         @Slot(str)
         def newSession(self, name: str) -> None:
             """新建会话：切走当前会话，前端清空重放空列表。"""
+            self._gate.reset_session()  # T25-1：换会话清「本会话都允许」
             self._session_id = session_store.create_session((name or "").strip()[:20] or "新对话")
             sessions = session_store.list_sessions()
             self.sessionsReady.emit(_dumps(sessions))
@@ -550,6 +594,7 @@ def _create_backend_class() -> type:
             if doc is None:
                 self.emit_event({"kind": "error", "text": f"未找到会话: {session_id}"})
                 return
+            self._gate.reset_session()  # T25-1：换会话清「本会话都允许」
             self._session_id = session_id
             self.sessionsReady.emit(_dumps(session_store.list_sessions()))
             self.sessionLoaded.emit(_dumps({

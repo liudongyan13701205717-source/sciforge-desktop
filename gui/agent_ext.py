@@ -1,8 +1,8 @@
-"""桌面专有 Agent 基建（T24）：MCP 服务器管理与 Skill 管理。
+"""桌面专有 Agent 基建（T24/T25）：MCP 服务器管理、Skill 安装/移除、subagent。
 
-桌面端 = 完整 agent：除科研工具与通用能力（core/agent，两端共享）外，
-还需 agent 基建——注册/管理本地 MCP 服务器与安装 Skill。
-本模块为桌面本地实现（不投影回源仓），经 tool_registry 注入 manifest 并路由 dispatch。
+桌面端 = 完整 agent：科研工具与通用能力在 core（两端共享）；本模块是桌面专有——
+MCP 服务器注册管理、Skill 安装/移除、subagent（受限子回合，bridge 拦截实现）。
+skill_list/skill_read 已升入 core（sciforge/workbench/skills.py，MCP 也可用）。
 
 存储位置（用户级，安装器卸载时可选清除）：
 - MCP 注册表：~/.sciforge-desktop/mcp_servers.json
@@ -139,6 +139,23 @@ def skill_install(name: str, description: str, content: str) -> dict[str, Any]:
     return {"ok": True, "name": name, "path": str(p), "bytes": len(text.encode("utf-8"))}
 
 
+def skill_remove(name: str) -> dict[str, Any]:
+    """移除已安装的 Skill（删 skills/<name>/ 目录）。"""
+    name = str(name or "").strip()
+    if not _NAME_RE.match(name):
+        return {"ok": False, "error": f"非法名称: {name[:40]}"}
+    d = _SKILLS_DIR / name
+    if not d.is_dir():
+        return {"ok": False, "error": f"未安装: {name}"}
+    try:
+        for f in d.iterdir():
+            f.unlink()
+        d.rmdir()
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "name": name, "removed": True}
+
+
 def skill_list() -> dict[str, Any]:
     """列出已安装的 Skill（名称、描述、路径）。"""
     skills: list[dict[str, Any]] = []
@@ -169,6 +186,13 @@ def skill_read(name: str) -> dict[str, Any]:
     except OSError as e:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     return {"ok": True, "name": str(name or "").strip(), "path": str(p), "content": text}
+
+
+def subagent(prompt: str = "") -> dict[str, Any]:
+    """受限子任务（bridge._run_subagent 拦截实现；此处仅为直调兜底）。"""
+    if not str(prompt or "").strip():
+        return {"ok": False, "error": "prompt 为空"}
+    return {"ok": False, "error": "subagent 须经理 agent 循环（bridge 拦截）"}
 
 
 # ---- manifest 注入描述（tool_registry 引用）----
@@ -220,16 +244,17 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
         "needs_approval": True,
     },
     {
-        "name": "skill_list", "group": "Agent 基建",
-        "summary": "列出已安装的 Skill。",
-        "params": [],
-        "needs_approval": False,
-    },
-    {
-        "name": "skill_read", "group": "Agent 基建",
-        "summary": "读取已安装 Skill 的全文。",
+        "name": "skill_remove", "group": "Agent 基建",
+        "summary": "移除已安装的 Skill。",
         "params": [{"name": "name", "type": "str", "required": True, "default": None,
                     "desc": "Skill 名。"}],
+        "needs_approval": True,
+    },
+    {
+        "name": "subagent", "group": "Agent 基建",
+        "summary": "派发受限子任务：独立 LLM 回合（只读科研工具，无 shell/write/edit/嵌套），返回总结。",
+        "params": [{"name": "prompt", "type": "str", "required": True, "default": None,
+                    "desc": "子任务的完整指令（自包含，子任务看不到当前对话）。"}],
         "needs_approval": False,
     },
 ]

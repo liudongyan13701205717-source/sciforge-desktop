@@ -35,7 +35,7 @@ def test_core_formal_importable_and_dispatchable():
 def test_manifest_has_lean_tools():
     names = {t["name"] for t in _MANIFEST["tools"]}
     assert {"lean_check", "lean_scaffold", "lean_capable_disciplines"} <= names
-    assert len(_MANIFEST["tools"]) == 116
+    assert len(_MANIFEST["tools"]) == 119
 
 
 def test_lean_check_needs_approval():

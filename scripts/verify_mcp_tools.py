@@ -57,6 +57,9 @@ SAFE_CALLS = {
     "archive_search": {"query": "x", "lit_cards": [{"title": "x 论文"}]},
     "project_report": {"project": {"name": "P", "data": {"timeline": [{"t": "tool", "name": "grep", "ok": True}]}}},
     "lit_merge": {"cards": [{"title": "A", "doi": "1"}]},
+    "arxiv_download": {"url_or_id": "not-an-id"},
+    "experiment_compare": {},
+    "zotero_save": {"items": []},
 }
 
 
@@ -79,7 +82,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 100")
+            print(f"发现工具: {len(names)} / 119")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:

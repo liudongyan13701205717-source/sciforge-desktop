@@ -1404,6 +1404,11 @@
   }
 
   function handleLabTool(ev) {
+    if (ev.name === 'hypothesis_list' && state.homeFetchHypo) {
+      state.hypoCache = (ev.ok && ev.result && ev.result.hypotheses) || [];
+      state.homeFetchHypo = false;
+      return;
+    }
     if (ev.name !== state.labPendingTool) {
       if (ev.name === 'deadline_list' && ev.ok) state.deadlines = ev.result.deadlines || [];
       return;
@@ -1467,6 +1472,13 @@
           '（证据 ' + (h.evidence || []).length + ' 条）'));
       });
       if (!(r.hypotheses || []).length) result.appendChild(el('div', 'sb-empty', '尚无假设'));
+    } else if (ev.name === 'hypothesis_list') {
+      state.hypoCache = r.hypotheses || [];
+      if (state.homeFetchHypo) { state.homeFetchHypo = false; if (state.labPendingTool === 'hypothesis_list') state.labPendingTool = null; }
+    } else if (ev.name === 'experiment_compare') {
+      var pre2 = el('pre', 'review-result');
+      pre2.textContent = r.markdown || '';
+      result.appendChild(pre2);
     } else if (ev.name === 'deadline_list') {
       state.deadlines = r.deadlines || [];
       (r.deadlines || []).forEach(function (d) {
@@ -1694,6 +1706,25 @@
     archSec.appendChild(inp);
     archSec.appendChild(out);
     body.appendChild(archSec);
+    // 实时仪表：验证率 + 假设进度（T29）
+    var okN = 0, failN = 0;
+    document.querySelectorAll('.tool-card .tool-status-text').forEach(function (t) {
+      if (t.textContent.indexOf('✓') === 0 || t.textContent.indexOf('完成') === 0) okN += 1;
+      else if (t.textContent.indexOf('✗') === 0 || t.textContent.indexOf('失败') === 0) failN += 1;
+    });
+    var runs = okN + failN;
+    var meterSec = mkSection('实时仪表');
+    meterSec.appendChild(el('div', 'sb-empty',
+      '验证率 ' + (runs ? Math.round(okN / runs * 100) + '%' : '—') +
+      '（' + okN + '✓ / ' + failN + '✗）'));
+    (state.hypoCache || []).forEach(function (h) {
+      meterSec.appendChild(el('div', 'overlay-item',
+        '[' + h.status + '] ' + h.id + ' ' + (h.statement || '').slice(0, 30)));
+    });
+    if (!(state.hypoCache || []).length) {
+      meterSec.appendChild(el('div', 'sb-empty', '假设 · /hypo 登记'));
+    }
+    body.appendChild(meterSec);
     // 截稿倒计时（最近 3 条）
     var dlSec = mkSection('截稿倒计时');
     var dls = (state.deadlines || []).slice(0, 3);
@@ -1732,6 +1763,8 @@
     actions.appendChild(closeBtn);
     if (state.backend && state.backend.runTool) {
       state.backend.runTool('deadline_list', JSON.stringify({}));
+      state.homeFetchHypo = true;
+      state.backend.runTool('hypothesis_list', JSON.stringify({}));
     }
     showStatus('● 工作台总览', 'ok');
   }

@@ -1,8 +1,8 @@
-"""工具实现（116 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（119 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 2a4a17116d077704f6f9f4854f2d51b518341078
-生成日期：2026-12-19T11:37:47Z
+源：sciforge/sciforge/server.py @ d8ba856649b345a6946249ed5e88ec5a24fd38b6
+生成日期：2026-12-19T12:01:31Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1755,6 +1755,49 @@ def zotero_local(limit: int = 20) -> dict:
     from core.workbench import lab as _impl
 
     return _impl.zotero_local(limit=limit)
+
+
+def zotero_save(items: list) -> dict:
+    """把文献条目写回本机 Zotero 库（connector API；需 Zotero 桌面端启动）。
+
+    Args:
+        items: [{title, authors, year, doi, url}]（与文献卡片同构）。
+
+    Returns:
+        dict：{ok, saved} 或不可达错误。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.zotero_save(items)
+
+
+def arxiv_download(url_or_id: str, save_dir: str = "") -> dict:
+    """下载 arXiv PDF 到本地 papers 目录（路径可接 parse/reproduce 链路）。
+
+    Args:
+        url_or_id: arXiv ID（2401.12345）或含 ID 的 URL。
+        save_dir: 保存目录（默认 ~/.sciforge-desktop/papers/）。
+
+    Returns:
+        dict：{ok, arxiv_id, path, bytes}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.arxiv_download(url_or_id, save_dir=save_dir)
+
+
+def experiment_compare(names: list = None) -> dict:
+    """实验对比报告：台账各实验最近一次 metrics → Markdown 对比表。
+
+    Args:
+        names: 要对比的实验名列表（缺省=全部）。
+
+    Returns:
+        dict：{ok, compared, metrics, markdown}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.experiment_compare(names)
 
 
 def research_templates() -> dict:

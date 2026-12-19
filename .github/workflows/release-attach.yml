@@ -2,6 +2,9 @@ name: release-attach
 on:
   release:
     types: [published]
+
+permissions:
+  contents: write
 jobs:
   attach-windows:
     runs-on: windows-latest

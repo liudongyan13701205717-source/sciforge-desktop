@@ -673,3 +673,13 @@ body {
 #dash-trend { margin: 2px 0 4px; }
 .tool-item-badge.ok { color: var(--green); }
 .tool-item-badge.warn { color: var(--red); }
+
+/* T22-1 LaTeX 预览 */
+.latex-line { display: block; }
+.lx-cmd { color: var(--magenta); }
+.lx-opt { color: var(--dim); }
+.lx-arg { color: var(--g1); }
+.lx-comment { color: var(--dim); font-style: italic; }
+.paper-section.sub { margin-left: 12px; }
+.paper-section.subsub { margin-left: 24px; font-size: 11px; }
+#latex-src { font-family: var(--mono); font-size: 12px; }

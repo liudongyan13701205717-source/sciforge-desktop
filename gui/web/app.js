@@ -236,6 +236,7 @@
     usage: null,            // {input, output} 最近 usage
     helpOpen: false,        // 帮助弹层开着
     reviewOpen: false,      // 审稿面板开着
+    latexOpen: false,       // LaTeX 面板开着
     searchOpen: false,      // 搜索弹层开着
     pinned: [],             // 收藏工具名（localStorage）
     projectsList: [],       // 课题列表缓存
@@ -1159,6 +1160,106 @@
     }
   }
 
+  /* ── LaTeX 预览（T22-1）：textContent 基底 + span 三色高亮 + 结构大纲 ── */
+
+  function latexHighlight(src) {
+    /* 返回 DOM 节点（非 innerHTML 字符串）：逐行扫描，命令/注释分色。
+       所有文本经 textContent 写入——<script> 等不可能执行。 */
+    var pre = el('pre', 'review-result');
+    var CMD = /\\[a-zA-Z]+\*?/g;
+    String(src || '').split('\n').forEach(function (line) {
+      var ln = el('span', 'latex-line');
+      var c = line.indexOf('%');
+      var code = c >= 0 ? line.slice(0, c) : line;
+      var last = 0;
+      code.replace(CMD, function (m, _g, off) {
+        if (off > last) ln.appendChild(document.createTextNode(code.slice(last, off)));
+        ln.appendChild(el('span', 'lx-cmd', m));
+        last = off + m.length;
+        return m;
+      });
+      if (last < code.length) ln.appendChild(document.createTextNode(code.slice(last)));
+      if (c >= 0) ln.appendChild(el('span', 'lx-comment', line.slice(c)));
+      pre.appendChild(ln);
+    });
+    return pre;
+  }
+
+  function latexOutline(src) {
+    /* 提取 \section/\subsection/\subsubsection → [{level, title, line}] */
+    var out = [];
+    String(src || '').split('\n').forEach(function (line, i) {
+      var m = line.match(/^\s*\\(section|subsection|subsubsection)\*?\{(.+?)\}/);
+      if (m) out.push({ level: m[1], title: m[2], line: i });
+    });
+    return out;
+  }
+
+  function openLatexPanel(prefill) {
+    closeOverlays();
+    composer.hidden = true;
+    var form = document.getElementById('latex-panel');
+    form.hidden = false;
+    state.latexOpen = true;
+    var ta = document.getElementById('latex-src');
+    ta.value = prefill || '';
+    renderLatex();
+    var feedback = document.getElementById('latex-feedback');
+    clear(feedback);
+    var actions = document.getElementById('latex-actions');
+    clear(actions);
+    var exportBtn = el('button', 'form-run', '导出 .tex');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', exportLatex);
+    var cancelBtn = el('button', 'form-cancel', 'Esc 取消');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeOverlays);
+    actions.appendChild(exportBtn);
+    actions.appendChild(cancelBtn);
+    ta.focus();
+  }
+
+  function renderLatex() {
+    var src = (document.getElementById('latex-src') || {}).value || '';
+    var preview = document.getElementById('latex-preview');
+    if (!preview) return;
+    clear(preview);
+    preview.appendChild(latexHighlight(src));
+    var outline = document.getElementById('latex-outline');
+    clear(outline);
+    var items = latexOutline(src);
+    if (!items.length) {
+      outline.appendChild(el('div', 'tool-tree-empty', '无 section 结构'));
+    } else {
+      items.forEach(function (it) {
+        var row = el('div', 'paper-section' + (it.level === 'subsection' ? ' sub' : it.level === 'subsubsection' ? ' subsub' : ''),
+          it.title);
+        row.addEventListener('click', function () {
+          var ta = document.getElementById('latex-src');
+          var lines = ta.value.split('\n');
+          var pos = 0;
+          for (var i = 0; i < it.line; i++) pos += lines[i].length + 1;
+          ta.focus();
+          ta.setSelectionRange(pos, pos);
+        });
+        outline.appendChild(row);
+      });
+    }
+  }
+
+  function exportLatex() {
+    var src = (document.getElementById('latex-src') || {}).value || '';
+    if (!src.trim()) { showStatus('● 无内容可导出', 'working'); return; }
+    var blob = new Blob([src], { type: 'application/x-tex' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sciforge-paper.tex';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    showStatus('✓ 已导出 sciforge-paper.tex', 'ok');
+  }
+
   /* ── 导师模式审稿流（T18-2）：claim_strength + detect_style 双视角 ── */
 
   function openReviewPanel() {
@@ -1408,7 +1509,7 @@
       '⏎ 发送 · Shift+⏎ 换行',
       'Esc 中断 / 清空 / 关弹层',
       '@ 打开工具弹层',
-      '/ 命令（/theme /settings /tools /resume /new /paper /review /search）',
+      '/ 命令（/theme /settings /tools /resume /new /paper /review /search /latex）',
       '⌃K 会话切换 · ⌃J 新建课题 · ? 帮助 · ⌃, 设置 · ⌃T 主题',
       '弹层内：0–9 快选 · ↑↓/jk 移动 · Tab 进表单 · Enter 选中',
     ].forEach(function (line) {
@@ -1425,7 +1526,8 @@
     state.helpOpen = false;
     state.reviewOpen = false;
     state.searchOpen = false;
-    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay'].forEach(function (id) {
+    state.latexOpen = false;
+    ['tool-overlay', 'tool-form', 'approval-form', 'session-overlay', 'help-overlay', 'paper-panel', 'review-panel', 'search-overlay', 'latex-panel'].forEach(function (id) {
       var node = document.getElementById(id);
       if (node) node.hidden = true;
     });
@@ -1915,7 +2017,7 @@
       openHelpOverlay();
       return;
     }
-    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen || state.searchOpen)) {
+    if (e.key === 'Escape' && (state.helpOpen || state.reviewOpen || state.searchOpen || state.latexOpen)) {
       closeOverlays();
       return;
     }
@@ -1975,6 +2077,7 @@
     if (cmd === 'tools') { openToolOverlay(); return; }
     if (cmd === 'resume') { openSessionOverlay(); return; }
     if (cmd === 'review') { openReviewPanel(); return; }
+    if (cmd === 'latex' || cmd === 'tex') { openLatexPanel(); return; }
     if (cmd === 'search' || cmd === 'find') { openSearchOverlay(); return; }
     if (cmd.indexOf('paper') === 0) {
       var disc = cmd.slice(5).trim();
@@ -2061,6 +2164,8 @@
       state.overlay.index = 0;
       renderOverlay();
     });
+    var latexSrc = document.getElementById('latex-src');
+    if (latexSrc) latexSrc.addEventListener('input', renderLatex);
     var searchInput = document.getElementById('search-input');
     if (searchInput) searchInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); runSearch(); }

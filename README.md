@@ -102,6 +102,20 @@ sciforge-desktop/
 
 ## 安装
 
+### Windows 安装器（推荐，零 UAC 用户级安装）
+
+`dist/installer/sciforge-desktop-setup-<版本>.exe`（由 Inno Setup 构建，见
+`packaging/windows/sciforge.iss`）：支持自定义安装目录（默认 `%LOCALAPPDATA%\sciforge-desktop`，
+用户级权限，装/卸全程无需管理员）；卸载时可选择**连同用户数据**（会话/课题/文献卡片/设置，
+`~/.sciforge-desktop`）一起清除，或保留数据。内置 Lean 4.36.0 最小工具链（`lean_check`/
+`lean_scaffold` 开箱即用），并写注册表标记供 MCP 版共享发现。
+
+### MCP 版安装提示词（给 AI 用）
+
+不想手动装 MCP 版？把 [`packaging/MCP_INSTALL_PROMPT.md`](packaging/MCP_INSTALL_PROMPT.md)
+的全文复制给任意 AI 助手（opencode / Claude / Cursor 等），它会自动完成：clone → 依赖（mcp<2
+封顶）→ 注册到你的 AI 客户端 → Lean 工具链（镜像下载兜底）→ 5 项验收。
+
 ### 前置条件
 
 - Python `>= 3.10`（见下方已知限制）

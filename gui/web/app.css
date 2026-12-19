@@ -737,3 +737,13 @@ body {
 .lab-table th { background: var(--accent-soft, rgba(122,162,247,0.12)); }
 #lab-result { margin-top: 6px; border-top: 1px dashed var(--border, rgba(128,128,128,0.3));
   padding-top: 6px; }
+
+/* ── T31：假设泳道 ── */
+.hypo-lane { border: 1px solid var(--border, rgba(128,128,128,0.25)); border-radius: 6px;
+  padding: 4px 8px; margin-bottom: 4px; }
+.hypo-card { font-size: 11px; padding: 3px 0; border-bottom: 1px dashed
+  var(--border, rgba(128,128,128,0.2)); }
+.hypo-supported { border-left: 3px solid #2ea86b; }
+.hypo-refuted { border-left: 3px solid #d9564c; }
+.hypo-testing { border-left: 3px solid #7aa2f7; }
+.hypo-proposed { border-left: 3px solid #b58ce0; }

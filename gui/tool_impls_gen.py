@@ -1,8 +1,8 @@
-"""工具实现（122 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（124 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ b1afa76260539cf9e6186839dd8ab900f6bf3ecc
-生成日期：2026-12-19T12:22:56Z
+源：sciforge/sciforge/server.py @ abd832bdddd7e7f8bfb093a02521c4c2e22da1df
+生成日期：2026-12-19T12:36:53Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1842,6 +1842,38 @@ def zotero_status(cards: list) -> dict:
     from core.workbench import lab as _impl
 
     return _impl.zotero_status(cards)
+
+
+def research_sprint(topic: str, corpus: dict = None, weeks: int = 12) -> dict:
+    """研究冲刺编排：pipeline 简报 + 排期骨架 + 行动清单，一次给出可执行开题包。
+
+    Args:
+        topic: 研究主题。
+        corpus: {lit_cards, notes}（可选）。
+        weeks: 冲刺总周数，默认 12。
+
+    Returns:
+        dict：{ok, brief, plan: [...], actions: [...], markdown}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.research_sprint(topic, corpus, weeks=weeks)
+
+
+def report_export(markdown: str, filename: str = "report", fmt: str = "html") -> dict:
+    """把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。
+
+    Args:
+        markdown: 报告 Markdown 全文。
+        filename: 文件名主干（默认 report）。
+        fmt: md 或 html，默认 html。
+
+    Returns:
+        dict：{ok, path, md_path?}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.report_export(markdown, filename=filename, fmt=fmt)
 
 
 def research_templates() -> dict:

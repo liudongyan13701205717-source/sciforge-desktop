@@ -68,6 +68,7 @@ GROUPS = [
     ("真实接入", ("arxiv_search", "zotero_local", "zotero_save", "arxiv_download",
                 "experiment_compare", "arxiv_pipeline", "experiment_report",
                 "zotero_status")),
+    ("交付与冲刺", ("research_sprint", "report_export")),
 ]
 
 # needs_approval 工具集（Task 2 步骤 3：--write 后按 summary 关键词人工过目写死）

@@ -1404,6 +1404,18 @@
   }
 
   function handleLabTool(ev) {
+    if (ev.name === 'deadline_list' && state.deadlineNotify) {
+      state.deadlineNotify = false;
+      state.deadlines = (ev.ok && ev.result && ev.result.deadlines) || [];
+      var soon = state.deadlines.filter(function (d) {
+        return d.days_left !== null && d.days_left <= 7;
+      });
+      if (soon.length) {
+        showStatus('⚠ ' + soon.length + ' 个截稿日临近：' +
+          soon.map(function (d) { return d.venue + ' 剩 ' + d.days_left + ' 天'; }).join('、'), 'working');
+      }
+      return;
+    }
     if (ev.name === 'hypothesis_list' && state.homeFetchHypo) {
       state.hypoCache = (ev.ok && ev.result && ev.result.hypotheses) || [];
       state.homeFetchHypo = false;
@@ -1465,13 +1477,24 @@
       });
       if (!(r.experiments || []).length) result.appendChild(el('div', 'sb-empty', '台账为空'));
     } else if (ev.name === 'hypothesis_list') {
-      var colors = { proposed: '', testing: 'ok', supported: 'ok', refuted: 'warn' };
+      var lanes = { proposed: [], testing: [], supported: [], refuted: [] };
       (r.hypotheses || []).forEach(function (h) {
-        result.appendChild(el('div', 'overlay-item',
-          '[' + h.status + '] ' + h.id + ' ' + (h.statement || '') +
-          '（证据 ' + (h.evidence || []).length + ' 条）'));
+        (lanes[h.status] || lanes.proposed).push(h);
       });
-      if (!(r.hypotheses || []).length) result.appendChild(el('div', 'sb-empty', '尚无假设'));
+      Object.keys(lanes).forEach(function (st) {
+        var col = el('div', 'hypo-lane hypo-' + st);
+        col.appendChild(el('div', 'form-label', st + '（' + lanes[st].length + '）'));
+        lanes[st].forEach(function (h) {
+          var card = el('div', 'hypo-card');
+          card.appendChild(el('div', null, h.id + ' ' + (h.statement || '')));
+          (h.evidence || []).slice(-3).forEach(function (e2) {
+            card.appendChild(el('div', 'align-score', '· ' + (e2.text || '').slice(0, 60)));
+          });
+          col.appendChild(card);
+        });
+        result.appendChild(col);
+      });
+      if (!(r.hypotheses || []).length) result.appendChild(el('div', 'sb-empty', '尚无假设 · 上方登记'));
     } else if (ev.name === 'hypothesis_list') {
       state.hypoCache = r.hypotheses || [];
       if (state.homeFetchHypo) { state.homeFetchHypo = false; if (state.labPendingTool === 'hypothesis_list') state.labPendingTool = null; }
@@ -2394,9 +2417,16 @@
     renderSessions(state.sessions);
   }
 
+  function notifyDeadlines() {
+    if (!(state.backend && state.backend.runTool)) return;
+    state.deadlineNotify = true;
+    state.backend.runTool('deadline_list', JSON.stringify({}));
+  }
+
   function onSessionLoaded(json) {
     cardById = {};  // T25-2：换会话丢弃卡片映射
     fetchSkillCache();
+    notifyDeadlines();
     var session = _parse(json);
     state.currentSession = session && session.session_id ? session.session_id : null;
     clear(chat); closeTurn();

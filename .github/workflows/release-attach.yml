@@ -26,6 +26,7 @@ jobs:
       - name: Attach to release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || 'v0.3.1' }}
           files: packaging/windows/Output/sciforge-*.exe
   attach-macos:
     runs-on: macos-latest
@@ -43,4 +44,5 @@ jobs:
       - name: Attach to release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name || 'v0.3.1' }}
           files: sciforge-desktop.dmg

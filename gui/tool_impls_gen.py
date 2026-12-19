@@ -1,8 +1,8 @@
-"""工具实现（126 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（127 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ c88904c98abaf329a1b7ed7918933c70581cbcc6
-生成日期：2026-12-19T13:34:43Z
+源：sciforge/sciforge/server.py @ 37ae4a3a34cd66763aa6775997a9d81e786b0035
+生成日期：2026-12-19T13:53:44Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1900,6 +1900,17 @@ def perf_stats() -> dict:
     from core.workbench import lab as _impl
 
     return _impl.perf_stats()
+
+
+def papers_list() -> dict:
+    """列出已下载的 arXiv PDF（~/.sciforge-desktop/papers/，供 parse/reproduce 选取）。
+
+    Returns:
+        dict：{ok, papers: [{name, path, bytes, modified}]}。
+    """
+    from core.workbench import lab as _impl
+
+    return _impl.papers_list()
 
 
 def research_templates() -> dict:

@@ -1554,6 +1554,19 @@
         labRun('report_export', { markdown: r.markdown, filename: 'sprint' }, expBtn);
       });
       result.appendChild(expBtn);
+      var runBtn2 = el('button', 'tool-action', '发给 agent 按清单执行');
+      runBtn2.type = 'button';
+      runBtn2.addEventListener('click', function () {
+        closeOverlays();
+        if (state.backend && state.backend.sendMessage) {
+          state.backend.sendMessage(
+            '请按以下研究冲刺开题包逐条执行行动清单（调用对应工具并把结果汇总给我）：\n\n' + (r.markdown || ''));
+          showStatus('● 已发入对话 · agent 开始执行', 'ok');
+        } else {
+          showStatus('● 演示模式无法执行', 'working');
+        }
+      });
+      result.appendChild(runBtn2);
     } else if (ev.name === 'report_export') {
       result.appendChild(el('div', 'form-label', '已导出：' + (r.path || '')));
       if (r.md_path) result.appendChild(el('div', 'sb-empty', 'md：' + r.md_path));
@@ -1573,6 +1586,22 @@
         tbl2.appendChild(tr2);
       });
       result.appendChild(tbl2);
+    } else if (ev.name === 'papers_list') {
+      (ev.result.papers || []).forEach(function (pf) {
+        var row = el('div', 'overlay-item');
+        row.appendChild(el('span', 'overlay-name', pf.name));
+        row.appendChild(el('span', 'overlay-key', Math.round(pf.bytes / 1024) + 'KB'));
+        row.addEventListener('click', function () {
+          closeOverlays();
+          if (state.backend && state.backend.sendMessage) {
+            state.backend.sendMessage('请 parse 这篇论文并给出结构摘要：' + pf.path);
+          }
+        });
+        result.appendChild(row);
+      });
+      if (!(ev.result.papers || []).length) {
+        result.appendChild(el('div', 'sb-empty', '暂无下载 · arxiv_download 后刷新'));
+      }
     } else if (ev.name === 'zotero_status') {
       state.zoteroSynced = (r.cards || []).filter(function (c) { return c.in_zotero; })
         .map(function (c) { return c.title; });
@@ -3095,6 +3124,23 @@
     if (cmd === 'templates' || cmd === 'tpl') { openTemplatesPanel(); return; }
     if (cmd === 'home' || cmd === 'dashboard') { openHomePanel(); return; }
     if (cmd === 'data') { openDataPanel(); return; }
+    if (cmd === 'papers') {
+      openLabPanel('论文库（arXiv 下载）', function (body, result, actions) {
+        var hint = el('div', 'sb-empty', '选中路径可发入对话：请 parse 此论文 / 用 reproduce_paper 复现');
+        result.appendChild(hint);
+        var run = el('button', 'form-run', '刷新');
+        run.type = 'button';
+        run.addEventListener('click', function () {
+          labRun('papers_list', {}, run);
+        });
+        actions.appendChild(run);
+      });
+      if (state.backend && state.backend.runTool) {
+        state.labPendingTool = 'papers_list';
+        state.backend.runTool('papers_list', JSON.stringify({}));
+      }
+      return;
+    }
     if (cmd === 'sprint') {
       openLabPanel('研究冲刺（输入主题，一键开题包）', function (body, result, actions) {
         var inp = el('input', 'tool-filter');

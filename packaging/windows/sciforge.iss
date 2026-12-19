@@ -4,7 +4,7 @@
 #define MyAppName "sciforge-desktop"
 #define MyAppVersion GetEnv("APP_VERSION")
 #if MyAppVersion == ""
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.3.1"
 #endif
 #define MyAppPublisher "sciforge"
 #define MyAppExeName "sciforge-desktop.exe"

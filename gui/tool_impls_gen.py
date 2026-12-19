@@ -1,8 +1,8 @@
-"""工具实现（84 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（89 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ d73f1a086999949d4b0e6619ce1c453a7a31fc0a
-生成日期：2026-12-19T05:56:57Z
+源：sciforge/sciforge/server.py @ 59d7933a9c059f32c316de60bf295b4700c5fef0
+生成日期：2026-12-19T08:23:37Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1256,6 +1256,81 @@ def screening_triage(paper_id: str, records: list,
 
     return triage(paper_id=paper_id, layout=_layout_for(paper_id),
                   records=records, saturation_window=saturation_window)
+
+
+def fs_read(path: str, max_bytes: int = 1048576) -> dict:
+    """读取本地文本文件（UTF-8，默认上限 1MB，超限截断）。
+
+    Args:
+        path: 文件路径（支持 ~ 展开）。
+        max_bytes: 最大读取字节数，默认 1048576。
+
+    Returns:
+        dict：{ok, path, size, truncated, content} 或 {ok: False, error}。
+    """
+    from core.agent import fs as _impl
+
+    return _impl.read_file(path, max_bytes=max_bytes)
+
+
+def fs_write(path: str, content: str) -> dict:
+    """写入本地文本文件（UTF-8，自动建父目录，已有文件覆盖）。
+
+    Args:
+        path: 目标文件路径（支持 ~ 展开）。
+        content: 要写入的文本内容。
+
+    Returns:
+        dict：{ok, path, bytes} 或 {ok: False, error}。
+    """
+    from core.agent import fs as _impl
+
+    return _impl.write_file(path, content)
+
+
+def fs_list(path: str = ".", depth: int = 1) -> dict:
+    """列目录内容（文件/子目录、大小；depth 1-2，最多 500 项）。
+
+    Args:
+        path: 目录路径，默认当前目录。
+        depth: 递归深度 1 或 2，默认 1。
+
+    Returns:
+        dict：{ok, path, entries: [{name, type, size}], count, truncated}。
+    """
+    from core.agent import fs as _impl
+
+    return _impl.list_dir(path, depth=depth)
+
+
+def web_fetch(url: str, timeout: int = 30) -> dict:
+    """抓取任意 http(s) 网页 → 正文文本（HTML 剥标签；JSON/纯文本原样；上限 2MB）。
+
+    Args:
+        url: http/https URL。
+        timeout: 超时秒数（5-60），默认 30。
+
+    Returns:
+        dict：{ok, url, status, content_type, bytes, text} 或 {ok: False, error}。
+    """
+    from core.agent import web as _impl
+
+    return _impl.fetch_url(url, timeout=timeout)
+
+
+def web_search(query: str, limit: int = 8) -> dict:
+    """通用网页搜索（DuckDuckGo HTML 端点，免 API key）。
+
+    Args:
+        query: 搜索关键词。
+        limit: 结果上限 1-20，默认 8。
+
+    Returns:
+        dict：{ok, query, engine, results: [{title, url, snippet}], count}。
+    """
+    from core.agent import web as _impl
+
+    return _impl.search_web(query, limit=limit)
 
 
 def research_templates() -> dict:

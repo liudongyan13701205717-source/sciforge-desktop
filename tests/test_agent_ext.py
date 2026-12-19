@@ -1,0 +1,108 @@
+"""Agent 基建（T24 桌面专有）测试：MCP 服务器管理 + Skill 管理 + 注册表注入/路由。"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from gui import agent_ext, tool_registry as tr  # noqa: E402
+
+
+@pytest.fixture()
+def ext_home(tmp_path, monkeypatch):
+    """把 agent_ext 的存储指到 tmp_path。"""
+    monkeypatch.setattr(agent_ext, "_ROOT_DIR", tmp_path)
+    monkeypatch.setattr(agent_ext, "_MCP_CONFIG", tmp_path / "mcp_servers.json")
+    monkeypatch.setattr(agent_ext, "_SKILLS_DIR", tmp_path / "skills")
+    return tmp_path
+
+
+# ---------- MCP 服务器管理 ----------
+
+def test_mcp_install_list_remove(ext_home):
+    r = agent_ext.mcp_server_install("demo-srv", command="python -m demo",
+                                     args=["--port", "8300"], env={"K": "v"})
+    assert r["ok"] and (ext_home / "mcp_servers.json").is_file()
+    doc = json.loads((ext_home / "mcp_servers.json").read_text(encoding="utf-8"))
+    assert doc["servers"][0]["name"] == "demo-srv"
+    assert doc["servers"][0]["args"] == ["--port", "8300"]
+    lst = agent_ext.mcp_server_list()
+    assert lst["count"] == 1 and lst["servers"][0]["enabled"] is True
+    # 重名拒绝
+    assert agent_ext.mcp_server_install("demo-srv", command="x")["ok"] is False
+    # 移除后再查
+    assert agent_ext.mcp_server_remove("demo-srv")["ok"] is True
+    assert agent_ext.mcp_server_list()["count"] == 0
+    assert agent_ext.mcp_server_remove("demo-srv")["ok"] is False
+
+
+def test_mcp_install_validation(ext_home):
+    assert agent_ext.mcp_server_install("", command="x")["ok"] is False
+    assert agent_ext.mcp_server_install("1bad", command="x")["ok"] is False
+    assert agent_ext.mcp_server_install("ok", transport="stdio")["ok"] is False  # 缺 command
+    assert agent_ext.mcp_server_install("ok", transport="http")["ok"] is False  # 缺 url
+    assert agent_ext.mcp_server_install("ok", transport="ftp", command="x")["ok"] is False
+    r = agent_ext.mcp_server_install("ok", transport="http", url="https://mcp.example")
+    assert r["ok"] is True
+
+
+# ---------- Skill 管理 ----------
+
+def test_skill_install_list_read(ext_home):
+    r = agent_ext.skill_install("latex-tips", "LaTeX 写作技巧",
+                                "# 用法\n1. 用 /latex 预览")
+    assert r["ok"] and (ext_home / "skills" / "latex-tips" / "SKILL.md").is_file()
+    lst = agent_ext.skill_list()
+    assert lst["count"] == 1 and lst["skills"][0]["description"] == "LaTeX 写作技巧"
+    rd = agent_ext.skill_read("latex-tips")
+    assert rd["ok"] and "frontmatter" not in rd["content"]
+    assert "1. 用 /latex 预览" in rd["content"]
+    assert rd["content"].startswith("---\nname: latex-tips")
+    assert agent_ext.skill_read("nope")["ok"] is False
+    assert agent_ext.skill_install("bad name", "d", "c")["ok"] is False
+    assert agent_ext.skill_install("ok2", "d", "  ")["ok"] is False
+
+
+# ---------- 注册表注入 + 路由 ----------
+
+def test_registry_injects_desktop_tools():
+    m = tr._manifest()
+    assert m["count"] == 95  # 89 core + 6 桌面专有
+    infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
+    assert len(infra) == 6
+    assert all(t["source_commit"] == "desktop-local" for t in infra)
+    approval = {t["name"]: t["needs_approval"] for t in infra}
+    assert approval == {"mcp_server_install": True, "mcp_server_list": False,
+                        "mcp_server_remove": True, "skill_install": True,
+                        "skill_list": False, "skill_read": False}
+
+
+def test_dispatch_routes_core_and_desktop(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent_ext, "_ROOT_DIR", tmp_path)
+    monkeypatch.setattr(agent_ext, "_MCP_CONFIG", tmp_path / "mcp_servers.json")
+    monkeypatch.setattr(agent_ext, "_SKILLS_DIR", tmp_path / "skills")
+    # core 路径（tool_impls_gen）
+    p = tmp_path / "f.txt"
+    assert tr.dispatch("fs_write", {"path": str(p), "content": "x"})["ok"] is True
+    assert tr.dispatch("fs_read", {"path": str(p)})["result"]["content"] == "x"
+    # 桌面专有路径（agent_ext）
+    r = tr.dispatch("mcp_server_install",
+                    {"name": "via-registry", "command": "python -m x"})
+    assert r["ok"] is True
+    # 参数校验仍生效（缺必填）
+    r = tr.dispatch("skill_install", {"name": "n"})
+    assert r["ok"] is False and "缺少必填参数" in r["error"]
+    # 未知工具
+    assert tr.dispatch("definitely_not_a_tool", {})["ok"] is False
+
+
+def test_fs_write_needs_approval_in_manifest():
+    """fs_write（core）已被列入审批集。"""
+    entry = tr.tool_entry("fs_write")
+    assert entry is not None and entry["needs_approval"] is True

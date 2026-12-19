@@ -21,7 +21,10 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from gui import agent_ext
 from gui import tool_impls_gen as impls
+
+_DESKTOP_SOURCE = "desktop-local"
 
 
 def _resource_root() -> Path:
@@ -53,11 +56,24 @@ def load_manifest(path: Path | None = None) -> dict:
 
 
 def _manifest() -> dict:
-    """加载 manifest（进程内缓存，重复调用不重复读盘）。"""
+    """加载 manifest（进程内缓存）+ 注入桌面专有 Agent 基建工具。"""
     global _manifest_cache
     if _manifest_cache is None:
-        _manifest_cache = load_manifest()
+        doc = load_manifest()
+        names = {t["name"] for t in doc["tools"]}
+        injected = [
+            {**t, "source_commit": _DESKTOP_SOURCE}
+            for t in agent_ext.DESKTOP_TOOLS if t["name"] not in names
+        ]
+        doc["tools"] = doc["tools"] + injected
+        doc["count"] = len(doc["tools"])
+        _manifest_cache = doc
     return _manifest_cache
+
+
+def runtime_manifest() -> dict:
+    """运行时 manifest（core + 桌面专有注入）。bridge 发给前端与 agent 循环用这份。"""
+    return _manifest()
 
 
 def tool_entry(name: str) -> dict | None:
@@ -123,7 +139,9 @@ def dispatch(name: str, args: dict) -> dict:
         if pspec["required"] and pname not in cleaned:
             return {"ok": False, "error": f"缺少必填参数: {pname}"}
 
-    fn = getattr(impls, name, None)
+    fn = getattr(agent_ext, name, None)
+    if not callable(fn):
+        fn = getattr(impls, name, None)
     if not callable(fn):
         return {"ok": False, "error": f"工具实现缺失: {name}"}
     try:

@@ -99,7 +99,7 @@ def _create_backend_class() -> type:
         def run(self) -> None:
             try:
                 run_agent_turn_fn(
-                    self._cfg, tool_registry.load_manifest(), self._history,
+                    self._cfg, tool_registry.runtime_manifest(), self._history,
                     self._backend._run_tool_gated,
                     self._backend._on_llm_event,
                     self._backend._interrupt,
@@ -195,7 +195,7 @@ def _create_backend_class() -> type:
         @Slot()
         def bootstrap(self) -> None:
             """前端加载完成后拉取 manifest 与会话列表。"""
-            self.manifestReady.emit(_dumps(tool_registry.load_manifest()))
+            self.manifestReady.emit(_dumps(tool_registry.runtime_manifest()))
             self.sessionsReady.emit(_dumps(session_store.list_sessions()))
             self.projectsReady.emit(_dumps(project_store.list_projects()))
             self._set_busy(False)

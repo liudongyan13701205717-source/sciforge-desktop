@@ -76,6 +76,7 @@ MANIFEST: tuple[tuple[str, str, str], ...] = (
     ("write", "write", "论文文档存储、章节模板与校验。"),
     ("formal", "formal", "Lean 4 形式化验证：lean_check/lean_scaffold/学科适用名单。"),
     ("workbench", "workbench", "研究工作台共享逻辑（T23）：模板/LaTeX 大纲/BibTeX/审稿 prompt/搜索。"),
+    ("agent", "agent", "通用 Agent 能力（T24）：文件读写/目录/网页抓取/通用搜索。"),
 )
 
 # 不参与同步的目录名与后缀（缓存与编译产物）

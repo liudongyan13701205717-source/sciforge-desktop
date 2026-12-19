@@ -1,0 +1,235 @@
+"""桌面专有 Agent 基建（T24）：MCP 服务器管理与 Skill 管理。
+
+桌面端 = 完整 agent：除科研工具与通用能力（core/agent，两端共享）外，
+还需 agent 基建——注册/管理本地 MCP 服务器与安装 Skill。
+本模块为桌面本地实现（不投影回源仓），经 tool_registry 注入 manifest 并路由 dispatch。
+
+存储位置（用户级，安装器卸载时可选清除）：
+- MCP 注册表：~/.sciforge-desktop/mcp_servers.json
+- Skill 库：  ~/.sciforge-desktop/skills/<name>/SKILL.md
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+_ROOT_DIR = Path.home() / ".sciforge-desktop"
+_MCP_CONFIG = _ROOT_DIR / "mcp_servers.json"
+_SKILLS_DIR = _ROOT_DIR / "skills"
+
+_NAME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
+_TRANSPORTS = ("stdio", "http")
+
+
+def _load_mcp_config() -> list[dict[str, Any]]:
+    try:
+        doc = json.loads(_MCP_CONFIG.read_text(encoding="utf-8"))
+        servers = doc.get("servers", [])
+        return servers if isinstance(servers, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def _save_mcp_config(servers: list[dict[str, Any]]) -> None:
+    _MCP_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    _MCP_CONFIG.write_text(
+        json.dumps({"servers": servers}, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+
+
+def mcp_server_install(name: str, command: str = "", args: list | None = None,
+                       env: dict | None = None, transport: str = "stdio",
+                       url: str = "") -> dict[str, Any]:
+    """注册一个 MCP 服务器到本地配置（~/.sciforge-desktop/mcp_servers.json）。
+
+    Args:
+        name: 服务器名（字母开头，字母/数字/_/-，≤64 字符）。
+        command: stdio 传输的启动命令（如 python -m xxx）。
+        args: 启动参数列表（可选）。
+        env: 环境变量 dict（可选）。
+        transport: 传输类型，stdio 或 http，默认 stdio。
+        url: http 传输的服务器 URL（transport=http 时必填）。
+
+    Returns:
+        dict：{ok, name, config_path} 或 {ok: False, error}。
+    """
+    name = str(name or "").strip()
+    if not _NAME_RE.match(name):
+        return {"ok": False, "error": f"非法名称（字母开头，字母/数字/_/-）：{name[:40]}"}
+    transport = str(transport or "stdio").strip().lower()
+    if transport not in _TRANSPORTS:
+        return {"ok": False, "error": f"transport 须为 {' 或 '.join(_TRANSPORTS)}"}
+    if transport == "stdio" and not str(command or "").strip():
+        return {"ok": False, "error": "stdio 传输需要 command"}
+    if transport == "http" and not str(url or "").strip().startswith(("http://", "https://")):
+        return {"ok": False, "error": "http 传输需要合法 url"}
+    servers = _load_mcp_config()
+    if any(s.get("name") == name for s in servers):
+        return {"ok": False, "error": f"同名服务器已注册: {name}（先 mcp_server_remove）"}
+    entry: dict[str, Any] = {
+        "name": name, "transport": transport, "command": str(command or ""),
+        "args": list(args or []), "env": dict(env or {}), "url": str(url or ""),
+        "enabled": True, "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                       time.gmtime()),
+    }
+    servers.append(entry)
+    try:
+        _save_mcp_config(servers)
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "name": name, "config_path": str(_MCP_CONFIG)}
+
+
+def mcp_server_list() -> dict[str, Any]:
+    """列出已注册的 MCP 服务器。"""
+    servers = _load_mcp_config()
+    return {"ok": True, "config_path": str(_MCP_CONFIG),
+            "count": len(servers), "servers": servers}
+
+
+def mcp_server_remove(name: str) -> dict[str, Any]:
+    """移除已注册的 MCP 服务器。"""
+    name = str(name or "").strip()
+    servers = _load_mcp_config()
+    kept = [s for s in servers if s.get("name") != name]
+    if len(kept) == len(servers):
+        return {"ok": False, "error": f"未注册: {name}"}
+    try:
+        _save_mcp_config(kept)
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "name": name, "removed": True}
+
+
+def _skill_path(name: str) -> Path:
+    return _SKILLS_DIR / str(name or "").strip() / "SKILL.md"
+
+
+def skill_install(name: str, description: str, content: str) -> dict[str, Any]:
+    """安装一个 Skill（写 SKILL.md 到 ~/.sciforge-desktop/skills/<name>/）。
+
+    Args:
+        name: Skill 名（字母开头，字母/数字/_/-，≤64 字符）。
+        description: 一句话描述（写入 frontmatter）。
+        content: Skill 正文（Markdown，用法/流程/示例）。
+
+    Returns:
+        dict：{ok, name, path} 或 {ok: False, error}。
+    """
+    name = str(name or "").strip()
+    if not _NAME_RE.match(name):
+        return {"ok": False, "error": f"非法名称（字母开头，字母/数字/_/-）：{name[:40]}"}
+    desc = str(description or "").strip() or name
+    body = str(content or "").strip()
+    if not body:
+        return {"ok": False, "error": "content 为空"}
+    text = (f"---\nname: {name}\ndescription: {desc}\n"
+            f"installed_at: {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\n"
+            f"---\n\n{body}\n")
+    try:
+        p = _skill_path(name)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "name": name, "path": str(p), "bytes": len(text.encode("utf-8"))}
+
+
+def skill_list() -> dict[str, Any]:
+    """列出已安装的 Skill（名称、描述、路径）。"""
+    skills: list[dict[str, Any]] = []
+    if _SKILLS_DIR.is_dir():
+        for d in sorted(_SKILLS_DIR.iterdir()):
+            f = d / "SKILL.md"
+            if not d.is_dir() or not f.is_file():
+                continue
+            try:
+                text = f.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            m = re.search(r"^description:\s*(.+)$", text, re.M)
+            skills.append({"name": d.name, "description": (m.group(1).strip()
+                                                           if m else ""),
+                           "path": str(f)})
+    return {"ok": True, "skills_dir": str(_SKILLS_DIR),
+            "count": len(skills), "skills": skills}
+
+
+def skill_read(name: str) -> dict[str, Any]:
+    """读取已安装 Skill 的 SKILL.md 全文。"""
+    p = _skill_path(name)
+    if not p.is_file():
+        return {"ok": False, "error": f"未安装: {name}"}
+    try:
+        text = p.read_text(encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "name": str(name or "").strip(), "path": str(p), "content": text}
+
+
+# ---- manifest 注入描述（tool_registry 引用）----
+# needs_approval：三个写操作（注册/移除/安装）需要审批；list/read 只读。
+DESKTOP_TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "mcp_server_install", "group": "Agent 基建",
+        "summary": "注册 MCP 服务器到本地配置（~/.sciforge-desktop/mcp_servers.json）。",
+        "params": [
+            {"name": "name", "type": "str", "required": True, "default": None,
+             "desc": "服务器名（字母开头，字母/数字/_/-）。"},
+            {"name": "command", "type": "str", "required": False, "default": "",
+             "desc": "stdio 启动命令。"},
+            {"name": "args", "type": "list", "required": False, "default": None,
+             "desc": "启动参数列表。"},
+            {"name": "env", "type": "dict", "required": False, "default": None,
+             "desc": "环境变量 dict。"},
+            {"name": "transport", "type": "str", "required": False, "default": "stdio",
+             "desc": "stdio 或 http。"},
+            {"name": "url", "type": "str", "required": False, "default": "",
+             "desc": "http 传输的 URL。"},
+        ],
+        "needs_approval": True,
+    },
+    {
+        "name": "mcp_server_list", "group": "Agent 基建",
+        "summary": "列出已注册的 MCP 服务器。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "mcp_server_remove", "group": "Agent 基建",
+        "summary": "移除已注册的 MCP 服务器。",
+        "params": [{"name": "name", "type": "str", "required": True, "default": None,
+                    "desc": "服务器名。"}],
+        "needs_approval": True,
+    },
+    {
+        "name": "skill_install", "group": "Agent 基建",
+        "summary": "安装 Skill（写 SKILL.md 到 ~/.sciforge-desktop/skills/<name>/）。",
+        "params": [
+            {"name": "name", "type": "str", "required": True, "default": None,
+             "desc": "Skill 名（字母开头，字母/数字/_/-）。"},
+            {"name": "description", "type": "str", "required": False, "default": "",
+             "desc": "一句话描述。"},
+            {"name": "content", "type": "str", "required": True, "default": None,
+             "desc": "Skill 正文 Markdown。"},
+        ],
+        "needs_approval": True,
+    },
+    {
+        "name": "skill_list", "group": "Agent 基建",
+        "summary": "列出已安装的 Skill。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "skill_read", "group": "Agent 基建",
+        "summary": "读取已安装 Skill 的全文。",
+        "params": [{"name": "name", "type": "str", "required": True, "default": None,
+                    "desc": "Skill 名。"}],
+        "needs_approval": False,
+    },
+]

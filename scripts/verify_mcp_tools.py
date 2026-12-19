@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MCP 端全量工具验证：78 工具全部 list_tools 可发现 + 离线安全子集真调用。
+"""MCP 端全量工具验证：全部工具 list_tools 可发现 + 离线安全子集真调用。
 
 用法：python scripts/verify_mcp_tools.py
 """
@@ -17,6 +17,9 @@ REPO = Path(__file__).resolve().parent.parent.parent / 'sciforge'
 sys.path.insert(0, str(REPO))
 
 from mcp import ClientSession, StdioServerParameters  # noqa: E402
+import tempfile  # noqa: E402
+
+_TMP_DIR = Path(tempfile.mkdtemp(prefix="sciforge_verify_"))
 from mcp.client.stdio import stdio_client  # noqa: E402
 
 # 离线安全子集（无网络/无副作用）
@@ -39,6 +42,11 @@ SAFE_CALLS = {
     "bibtex_from_metadata": {"title": "T", "authors": "Zhang, S.", "year": "2024"},
     "review_prompt": {"text": "短文", "claim_strength": {"claims": 1}},
     "session_search": {"query": "x"},
+    "fs_write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "sciforge verify"},
+    "fs_read": {"path": str(_TMP_DIR / "verify_write.txt")},
+    "fs_list": {"path": str(_TMP_DIR)},
+    "web_fetch": {"url": "https://example.invalid/offline-probe"},
+    "web_search": {"query": "  "},
 }
 
 
@@ -61,7 +69,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 84")
+            print(f"发现工具: {len(names)} / 89")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:
@@ -84,7 +92,7 @@ async def main() -> int:
             print(f"安全子集真调用: {ok}/{len(SAFE_CALLS)} 通过")
             for name, why in bad:
                 print(f"  FAIL {name}: {why}")
-            return 0 if len(names) == 84 and not bad else 1
+            return 0 if len(names) == 89 and not bad else 1
 
 
 if __name__ == "__main__":

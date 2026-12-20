@@ -99,7 +99,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 141")
+            print(f"发现工具: {len(names)} / 148")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:

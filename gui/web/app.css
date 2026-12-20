@@ -747,3 +747,6 @@ body {
 .hypo-refuted { border-left: 3px solid #d9564c; }
 .hypo-testing { border-left: 3px solid #7aa2f7; }
 .hypo-proposed { border-left: 3px solid #b58ce0; }
+
+/* ── T38：引用网络 SVG ── */
+#lab-result svg { background: var(--accent-soft, rgba(122,162,247,0.05)); border-radius: 6px; }

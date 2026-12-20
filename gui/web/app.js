@@ -350,6 +350,11 @@
   }
 
   function onManifest(json) {
+    try {
+      var _md = JSON.parse(json);
+      var st = document.querySelector('.statusbar .status-text');
+      if (st && _md.count) st.setAttribute('data-tools', _md.count);
+    } catch (e) { /* 徽章非关键 */ }
     var manifest = _parse(json);
     if (!manifest) return;
     state.manifest = normalizeManifest(manifest);
@@ -1404,6 +1409,11 @@
   }
 
   function handleLabTool(ev) {
+    if (ev.name === 'experiment_list' && state.expForHome) {
+      state.expForHome = false;
+      state.expRecent = (ev.ok && ev.result && ev.result.experiments || []).slice(0, 3);
+      return;
+    }
     if (ev.name === 'perf_stats' && state.perfForHome) {
       state.perfForHome = false;
       state.perfTop = (ev.ok && ev.result && ev.result.tools || []).slice(0, 3);
@@ -1602,6 +1612,55 @@
       if (!(ev.result.papers || []).length) {
         result.appendChild(el('div', 'sb-empty', '暂无下载 · arxiv_download 后刷新'));
       }
+    } else if (ev.name === 'citation_network') {
+      var nodes = r.nodes || 0;
+      var core = r.core_papers || [];
+      var svgSize = Math.min(360, 120 + nodes * 12);
+      var cx = svgSize / 2, cy = svgSize / 2, radius = svgSize / 2 - 30;
+      var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', svgSize); svg.setAttribute('height', svgSize);
+      (r.edges_list || []).forEach(function (e) {
+        var ang1 = e.a / Math.max(1, nodes) * 2 * Math.PI;
+        var ang2 = e.b / Math.max(1, nodes) * 2 * Math.PI;
+        var l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        l.setAttribute('x1', cx + radius * Math.cos(ang1)); l.setAttribute('y1', cy + radius * Math.sin(ang1));
+        l.setAttribute('x2', cx + radius * Math.cos(ang2)); l.setAttribute('y2', cy + radius * Math.sin(ang2));
+        l.setAttribute('stroke', 'var(--border, #666)'); l.setAttribute('stroke-width', Math.max(1, e.weight * 3));
+        svg.appendChild(l);
+      });
+      core.forEach(function (cp, i) {
+        var ang = i / Math.max(1, core.length) * 2 * Math.PI;
+        var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', cx + radius * Math.cos(ang)); c.setAttribute('cy', cy + radius * Math.sin(ang));
+        c.setAttribute('r', 8 + Math.min(10, cp.links * 2));
+        c.setAttribute('fill', 'var(--accent, #7aa2f7)');
+        c.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'title')).textContent = cp.title;
+        svg.appendChild(c);
+      });
+      result.appendChild(svg);
+      result.appendChild(el('div', 'form-label',
+        nodes + ' 节点 · ' + (r.edges_list || []).length + ' 边 · 孤立 ' + (r.isolated || 0)));
+      core.forEach(function (cp) {
+        result.appendChild(el('div', 'overlay-item', '★ ' + cp.title + '（' + cp.links + ' 关联）'));
+      });
+    } else if (ev.name === 'research_gaps') {
+      state._lastGaps = r.gaps || [];
+      (r.gaps || []).forEach(function (g) {
+        var card = el('div', 'align-row');
+        card.appendChild(el('div', 'align-comment', '⚠ ' + g));
+        result.appendChild(card);
+      });
+      if (!r.gaps || !r.gaps.length) result.appendChild(el('div', 'sb-empty', '未检出缺口'));
+    } else if (ev.name === 'pdf_sections') {
+      result.appendChild(el('div', 'form-label',
+        (r.title || '') + ' · ' + r.n_sections + ' 节' + (r.authors || []).length ?
+        ' · ' + (r.authors || []).slice(0, 3).join(', ') : ''));
+      (r.sections || []).forEach(function (sec) {
+        var row = el('div', 'align-row');
+        row.appendChild(el('div', 'align-comment', sec.heading + '（' + sec.words + ' 词）'));
+        row.appendChild(el('div', 'align-sentence', (sec.text || '').slice(0, 300)));
+        result.appendChild(row);
+      });
     } else if (ev.name === 'zotero_status') {
       state.zoteroSynced = (r.cards || []).filter(function (c) { return c.in_zotero; })
         .map(function (c) { return c.title; });
@@ -1762,6 +1821,7 @@
        ['@', '工具树'], ['⌃J', '主题切换'], ['⌃T', '主题'], ['⌘⏎', '表单运行'],
        ['Esc', '关闭/取消'], ['审批弹窗 y/a/n', '允许 / 本会话都允许 / 拒绝'],
        ['/home', '工作台总览'], ['/data /plan /exp /hypo /dead', '科研面板'],
+       ['/net /gaps /read /sprint', '内核面板'],
        ['/review /latex /templates /paper', '论文工具'],
        ['/theme /settings /tools /resume /new /search', '系统命令']]
         .forEach(function (kv) {
@@ -1852,6 +1912,11 @@
     archSec.appendChild(inp);
     archSec.appendChild(out);
     body.appendChild(archSec);
+    // 实验台账（最近 3 条）
+    if (state.backend && state.backend.runTool) {
+      state.expForHome = true;
+      state.backend.runTool('experiment_list', JSON.stringify({}));
+    }
     // 性能档案（慢工具 Top）
     if (state.backend && state.backend.runTool) {
       state.perfForHome = true;
@@ -1876,6 +1941,13 @@
       meterSec.appendChild(el('div', 'sb-empty', '假设 · /hypo 登记'));
     }
     body.appendChild(meterSec);
+    var expSec = mkSection('最近实验');
+    (state.expRecent || []).forEach(function (e2) {
+      expSec.appendChild(el('div', 'overlay-item',
+        (e2.name || '') + ' · ' + JSON.stringify(e2.metrics || {}).slice(0, 50)));
+    });
+    if (!(state.expRecent || []).length) expSec.appendChild(el('div', 'sb-empty', '暂无 · /exp 登记'));
+    body.appendChild(expSec);
     var perfSec = mkSection('性能档案（最慢 3）');
     (state.perfTop || []).forEach(function (t3) {
       perfSec.appendChild(el('div', 'overlay-item',
@@ -3139,6 +3211,58 @@
         state.labPendingTool = 'papers_list';
         state.backend.runTool('papers_list', JSON.stringify({}));
       }
+      return;
+    }
+    if (cmd === 'net') {
+      openLabPanel('引用网络（环形布局，节点=文献，连线=关联）', function (body, result, actions) {
+        var run = el('button', 'form-run', '刷新（基于当前文献库）');
+        run.type = 'button';
+        run.addEventListener('click', function () {
+          labRun('citation_network', { cards: state.litCards || [] }, run);
+        });
+        actions.appendChild(run);
+      });
+      if (state.backend && state.backend.runTool) {
+        state.labPendingTool = 'citation_network';
+        state.backend.runTool('citation_network', JSON.stringify({ cards: state.litCards || [] }));
+      }
+      return;
+    }
+    if (cmd === 'gaps') {
+      openLabPanel('研究缺口看板', function (body, result, actions) {
+        var inp = el('input', 'tool-filter');
+        inp.placeholder = '研究主题…';
+        body.appendChild(inp);
+        var run = el('button', 'form-run', '分析');
+        run.type = 'button';
+        run.addEventListener('click', function () {
+          labRun('research_gaps', { topic: inp.value, cards: state.litCards || [] }, run);
+        });
+        var ask = el('button', 'form-run', '发进对话讨论');
+        ask.type = 'button';
+        ask.addEventListener('click', function () {
+          if (state._lastGaps && state.backend && state.backend.sendMessage) {
+            state.backend.sendMessage('针对以下研究缺口给出补充检索与攻关建议：\n' +
+              state._lastGaps.join('\n'));
+            showStatus('● 已发入对话', 'ok');
+          }
+        });
+        actions.appendChild(run); actions.appendChild(ask);
+      });
+      return;
+    }
+    if (cmd === 'read') {
+      openLabPanel('论文阅读（PDF 分节全文）', function (body, result, actions) {
+        var inp = el('input', 'tool-filter');
+        inp.placeholder = 'PDF 路径（/papers 里点击可得）…';
+        body.appendChild(inp);
+        var run = el('button', 'form-run', '解析阅读');
+        run.type = 'button';
+        run.addEventListener('click', function () {
+          labRun('pdf_sections', { pdf_path: inp.value }, run);
+        });
+        actions.appendChild(run);
+      });
       return;
     }
     if (cmd === 'sprint') {

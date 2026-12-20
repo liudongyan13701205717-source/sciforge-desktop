@@ -12,6 +12,7 @@ skill_list/skill_read 已升入 core（sciforge/workbench/skills.py，MCP 也可
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 import re
 import time
 from pathlib import Path

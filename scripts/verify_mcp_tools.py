@@ -50,6 +50,11 @@ SAFE_CALLS = {
     "trend_analysis": {"cards": [{"title": "pruning", "year": "2024"}, {"title": "pruning x", "year": "2025"}]},
     "review_draft": {"topic": "x", "cards": [{"title": "a", "year": "2024"}, {"title": "b", "year": "2025"}, {"title": "c", "year": "2026"}]},
     "paper_pipeline": {"pdf_path": "Z:/nope.pdf"},
+    "keyword_extract": {"text": "Pruning methods for models. Pruning reduces cost."},
+    "readability": {"text": "Short one. Short two."},
+    "citation_density": {"text": "有（Smith, 2024）引用。"},
+    "corpus_stats": {"cards": [{"title": "A", "year": "2024", "venue": "N", "authors": "Li", "type": "article"}]},
+    "pdf_sections": {"pdf_path": "Z:/nope.pdf"},
     "write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "第一行\n第二行"},
     "read": {"path": str(_TMP_DIR / "verify_write.txt")},
     "edit": {"path": str(_TMP_DIR / "verify_write.txt"), "old_string": "第二行", "new_string": "第 2 行"},
@@ -94,7 +99,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 136")
+            print(f"发现工具: {len(names)} / 141")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:

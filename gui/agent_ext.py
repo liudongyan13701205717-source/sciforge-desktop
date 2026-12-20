@@ -225,6 +225,35 @@ def question(question: str = "") -> dict[str, Any]:
     return {"ok": False, "error": "question 须经理 agent 循环（bridge 拦截）"}
 
 
+def self_check() -> dict[str, Any]:
+    """Agent 自检：工具/分组/存储/任务清单摘要（诊断用）。"""
+    checks: dict[str, Any] = {}
+    try:
+        manifest = json.loads((Path(__file__).resolve().parent.parent
+                               / "gui" / "web" / "tools_manifest.json")
+                              .read_text(encoding="utf-8"))
+        checks["core_tools"] = manifest.get("count", 0)
+    except (OSError, json.JSONDecodeError):
+        checks["core_tools"] = "unknown"
+    todo = todo_read()
+    checks["todo_items"] = todo.get("count", 0)
+    checks["storage_dir"] = str(_ROOT_DIR)
+    checks["mcp_servers"] = len(_load_mcp_config())
+    checks["skills"] = len(list((_SKILLS_DIR.glob("*") if _SKILLS_DIR.is_dir() else [])))
+    return {"ok": True, "checks": checks}
+
+
+def notify(message: str, level: str = "info") -> dict[str, Any]:
+    """向用户发状态栏通知（bridge 拦截转为 UI 事件）。"""
+    msg = str(message or "").strip()
+    if not msg:
+        return {"ok": False, "error": "message 为空"}
+    if str(level or "info") not in ("info", "ok", "warn", "err"):
+        return {"ok": False, "error": "level 须为 info/ok/warn/err"}
+    return {"ok": True, "message": msg[:300], "level": level,
+            "note": "bridge 拦截后转为状态栏通知"}
+
+
 def subagent(prompt: str = "") -> dict[str, Any]:
     """受限子任务（bridge._run_subagent 拦截实现；此处仅为直调兜底）。"""
     if not str(prompt or "").strip():
@@ -305,6 +334,23 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
         "summary": "向用户提问并等待文本回答（UI 弹出表单，回答回注给 agent）。",
         "params": [{"name": "question", "type": "str", "required": True, "default": None,
                     "desc": "要问用户的问题（含选项说明）。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "self_check", "group": "Agent 基建",
+        "summary": "Agent 自检：工具/分组/存储/任务清单摘要。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "notify", "group": "Agent 基建",
+        "summary": "向用户发状态栏通知（info/ok/warn/err）。",
+        "params": [
+            {"name": "message", "type": "str", "required": True, "default": None,
+             "desc": "通知内容。"},
+            {"name": "level", "type": "str", "required": False, "default": "info",
+             "desc": "info/ok/warn/err。"},
+        ],
         "needs_approval": False,
     },
     {

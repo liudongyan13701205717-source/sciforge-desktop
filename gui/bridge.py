@@ -276,7 +276,10 @@ def _create_backend_class() -> type:
             entry = tool_registry.tool_entry(name)
             if entry is not None and entry.get("needs_approval"):
                 verdict = {"approved": True}
-                if not self._gate.allowed_now().__contains__(name):
+                # T37-16：写自家存储目录免审批（工作台自身数据）
+                if name == "write" and ".sciforge-desktop" in str(args.get("path", "")):
+                    verdict = {"approved": True, "auto": True}
+                elif not self._gate.allowed_now().__contains__(name):
                     self.emit_event({"kind": "approval", "call_id": call_id, "name": name})
                     verdict = self._gate.request(call_id, name=name)
                 if not verdict["approved"]:

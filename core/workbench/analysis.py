@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -211,3 +212,132 @@ def paper_pipeline(pdf_path: str) -> dict[str, Any]:
             "references": cites if cites.get("ok") else
                           {"ok": False, "count": 0,
                            "error": cites.get("error", "未识别引文")}}
+
+
+# ---------- T37: 检索/质量五件套 ----------
+# ---------- T37: 检索/质量五件套 ----------
+
+def keyword_extract(text: str, top_n: int = 10) -> dict[str, Any]:
+    """TF-IDF 风格关键词抽取（单文档：词频 × 逆句频）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    sents = [s for s in re.split(r"(?<=[.!?。！？])\s+", text) if s.strip()]
+    words = [w for w in _tokens(text) if len(w) >= 2]
+    if not words:
+        return {"ok": False, "error": "无可提取词"}
+    tf = Counter(words)
+    n_sents = max(1, len(sents))
+    isf = {w: 0 for w in tf}
+    for s in sents:
+        for w in set(_tokens(s)):
+            if w in isf:
+                isf[w] += 1
+    stop = {"the", "and", "for", "with", "from", "this", "that", "are", "was",
+            "were", "our", "their", "its", "into", "which", "have", "has",
+            "had", "can", "may", "will", "been", "also", "than", "then"}
+    scored = [(w, round(f / max(1, isf[w]) * math.log(1 + n_sents / max(1, isf[w])), 3))
+              for w, f in tf.items() if w not in stop]
+    scored.sort(key=lambda x: -x[1])
+    return {"ok": True, "n_words": len(words), "n_sents": n_sents,
+            "keywords": scored[:max(1, min(int(top_n or 10), 30))]}
+
+
+def readability(text: str) -> dict[str, Any]:
+    """可读性体检：句长分布/段落结构/长句比例/中英占比。"""
+    text = str(text or "").strip()
+    if not text:
+        return {"ok": False, "error": "文本为空"}
+    sents = [s for s in re.split(r"(?<=[.!?。！？])\s+", text) if s.strip()]
+    lens = [len(_tokens(s)) for s in sents]
+    paras = [p for p in text.split("\n\n") if p.strip()]
+    cn = sum(1 for w in _tokens(text) if re.match(r"[\u4e00-\u9fff]", w))
+    en = len(_tokens(text)) - cn
+    long_sents = sum(1 for n in lens if n > 40)
+    avg = _mean(lens) if lens else 0
+    issues = []
+    if avg > 28:
+        issues.append(f"平均句长 {avg:.0f} 词偏长（建议 <25）")
+    if long_sents > len(sents) * 0.3:
+        issues.append(f"超长句占比 {long_sents}/{len(sents)} 偏高")
+    if len(paras) == 1 and len(lens) > 8:
+        issues.append("单一大段落，建议分段")
+    return {"ok": True, "sentences": len(sents), "avg_sentence_len": round(avg, 1),
+            "max_sentence_len": max(lens, default=0), "paragraphs": len(paras),
+            "cn_en_ratio": f"{cn}:{en}",
+            "long_sentence_ratio": round(long_sents / len(sents), 2) if sents else 0,
+            "issues": issues or ["可读性良好"]}
+
+
+def citation_density(text: str) -> dict[str, Any]:
+    """逐段引用密度：每段 [n]/（作者，年份）引用数 → 找出缺引用的长段落。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    out = []
+    thin = 0
+    for i, p in enumerate(paras):
+        if p.startswith("#"):
+            continue
+        n_num = len(re.findall(r"\[\d+(?:[,，]\s*\d+)*\]", p))
+        n_ay = len(re.findall(
+            r"\((?:[A-Z][a-zA-Z]+(?:\s+et\s+al\.)?,?\s*\d{4}|[\u4e00-\u9fff]{2,4}，?\s*\d{4})\)", p))
+        n = n_num + n_ay
+        words = len(_tokens(p))
+        flag = words > 60 and n == 0
+        if flag:
+            thin += 1
+        out.append({"para": i + 1, "citations": n, "words": words, "thin": flag})
+    return {"ok": True, "paragraphs": len(out), "thin_paragraphs": thin,
+            "details": out,
+            "verdict": f"{thin} 个长段落无引用" if thin else "引用分布健康"}
+
+
+def corpus_stats(cards: list) -> dict[str, Any]:
+    """文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。"""
+    if not cards:
+        return {"ok": False, "error": "卡片为空"}
+    years = Counter(str(c.get("year")) for c in cards if str(c.get("year", "")).isdigit())
+    venues = Counter(_norm(c.get("venue", "")) for c in cards if c.get("venue"))
+    authors = Counter()
+    for c in cards:
+        for a in str(c.get("authors", "")).split(" and "):
+            a = a.strip()
+            if a:
+                authors[a] += 1
+    types = Counter(str(c.get("type", "misc")) for c in cards)
+    return {"ok": True, "n": len(cards),
+            "year_dist": dict(sorted(years.items())),
+            "top_venues": venues.most_common(5),
+            "top_authors": authors.most_common(5),
+            "types": dict(types)}
+
+
+def pdf_sections(pdf_path: str) -> dict[str, Any]:
+    """PDF → 分节全文（阅读模式数据源）：[{heading, text, words}]。"""
+    from sciforge.parse.pdf import parse_pdf
+
+    try:
+        res = parse_pdf(pdf_path)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"PDF 解析失败: {type(e).__name__}: {str(e)[:100]}"}
+    sections: list[dict[str, Any]] = []
+    cur: dict[str, Any] = {"heading": "（导言）", "lines": []}
+    for b in getattr(res, "blocks", []) or []:
+        if getattr(b, "kind", "") == "heading":
+            if cur["lines"]:
+                cur["text"] = "\n".join(cur["lines"])
+                sections.append(cur)
+            cur = {"heading": b.text[:80], "lines": []}
+        else:
+            cur["lines"].append(getattr(b, "text", ""))
+    if cur["lines"]:
+        cur["text"] = "\n".join(cur["lines"])
+        sections.append(cur)
+    for s in sections:
+        s["words"] = len(_tokens(s.get("text", "")))
+        s.pop("lines", None)
+    return {"ok": True, "title": getattr(res, "title", "") or "",
+            "authors": getattr(res, "authors", []) or [],
+            "sections": sections, "n_sections": len(sections)}

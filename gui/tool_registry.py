@@ -15,6 +15,7 @@ import dataclasses
 import enum
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,8 @@ _PY_TYPES: dict[str, tuple[type, ...]] = {
 }
 
 _manifest_cache: dict | None = None
+_cache_store: dict = {}  # T37-15：只读工具结果缓存 {key: (ts, result)}
+_UNCACHEABLE = {"web_fetch", "web_search", "read", "fs_read", "time", "random"}
 
 
 def load_manifest(path: Path | None = None) -> dict:
@@ -144,6 +147,19 @@ def dispatch(name: str, args: dict) -> dict:
         fn = getattr(impls, name, None)
     if not callable(fn):
         return {"ok": False, "error": f"工具实现缺失: {name}"}
+    # T37-15：只读工具 TTL 缓存（60s，同参数直接回缓存）
+    global _cache_store
+    entry_meta = tool_entry(name)
+    cacheable = (entry_meta is not None and not entry_meta.get("needs_approval")
+                 and name not in _UNCACHEABLE)
+    cache_key = None
+    if cacheable:
+        args_json = json.dumps(cleaned, ensure_ascii=False, sort_keys=True, default=str)
+        cache_key = name + ":" + args_json
+    if cache_key:
+        hit = _cache_store.get(cache_key)
+        if hit is not None and time.time() - hit[0] < 60:
+            return {"ok": True, "result": hit[1], "cached": True}
     try:
         result = fn(**cleaned)
     except Exception as e:  # noqa: BLE001 — 契约要求全捕获转 error 字符串
@@ -152,4 +168,9 @@ def dispatch(name: str, args: dict) -> dict:
         result = _roundtrip(result)
     except (TypeError, ValueError):
         result = repr(result)
+    if cache_key:
+        _cache_store[cache_key] = (time.time(), result)
+        if len(_cache_store) > 300:
+            for k in list(_cache_store)[:100]:
+                _cache_store.pop(k, None)
     return {"ok": True, "result": result}

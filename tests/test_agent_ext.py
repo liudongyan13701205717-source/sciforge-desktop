@@ -73,16 +73,17 @@ def test_skill_install_list_read(ext_home):
 
 def test_registry_injects_desktop_tools():
     m = tr._manifest()
-    assert m["count"] == 145  # 136 core + 9 桌面专有
+    assert m["count"] == 159  # 148 core + 11 桌面专有
     infra = [t for t in m["tools"] if t["group"] == "Agent 基建"]
-    assert len(infra) == 9
+    assert len(infra) == 11
     assert all(t["source_commit"] == "desktop-local" for t in infra)
     approval = {t["name"]: t["needs_approval"] for t in infra}
     assert approval == {"mcp_server_install": True, "mcp_server_list": False,
                         "mcp_server_remove": True, "skill_install": True,
                         "skill_remove": True, "subagent": False,
-                        "todo_write": False, "todo_read": False, "question": False}
-    assert len(infra) == 9
+                        "todo_write": False, "todo_read": False, "question": False,
+                        "self_check": False, "notify": False}
+    assert len(infra) == 11
     names = {t["name"] for t in infra}
     assert "skill_list" not in names and "skill_read" not in names  # 已升 core
 

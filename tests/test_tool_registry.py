@@ -14,13 +14,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from gui import tool_impls_gen as impls
+import pytest
 from gui import tool_registry as reg
+
+
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """T37 缓存跨测试隔离。"""
+    reg._cache_store.clear()
+    yield
+    reg._cache_store.clear()
 
 
 def test_load_manifest_default():
     doc = reg.load_manifest()
-    assert doc["count"] == 136
-    assert len(doc["tools"]) == 136
+    assert doc["count"] == 148
+    assert len(doc["tools"]) == 148
     for t in doc["tools"]:
         assert set(t) >= {"name", "group", "summary", "params",
                           "needs_approval", "source_commit"}

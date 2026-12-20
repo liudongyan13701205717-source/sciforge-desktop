@@ -1,8 +1,8 @@
-"""工具实现（136 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（148 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 938da02c74c99e65d07ac5c5a0c77266841ebe4b
-生成日期：2026-12-20T02:16:26Z
+源：sciforge/sciforge/server.py @ 12a92d162fa8520ca09c283fa07e2c8ab1b2fc03
+生成日期：2026-12-20T08:25:28Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -2044,6 +2044,179 @@ def paper_pipeline(pdf_path: str) -> dict:
     from core.workbench import analysis as _impl
 
     return _impl.paper_pipeline(pdf_path)
+
+
+def keyword_extract(text: str, top_n: int = 10) -> dict:
+    """TF-IDF 风格关键词抽取（单文档，报告/摘要用）。
+
+    Args:
+        text: 原文。
+        top_n: 关键词上限，默认 10。
+
+    Returns:
+        dict：{ok, keywords: [(word, score)], n_words, n_sents}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.keyword_extract(text, top_n=top_n)
+
+
+def readability(text: str) -> dict:
+    """可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, sentences, avg_sentence_len, paragraphs, cn_en_ratio, issues}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.readability(text)
+
+
+def citation_density(text: str) -> dict:
+    """逐段引用密度：找出无引用的长段落（审稿自查）。
+
+    Args:
+        text: 原文（空行分段）。
+
+    Returns:
+        dict：{ok, paragraphs, thin_paragraphs, details, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.citation_density(text)
+
+
+def corpus_stats(cards: list) -> dict:
+    """文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n, year_dist, top_venues, top_authors, types}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.corpus_stats(cards)
+
+
+def pdf_sections(pdf_path: str) -> dict:
+    """PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。
+
+    Args:
+        pdf_path: 本地 PDF 路径。
+
+    Returns:
+        dict：{ok, title, authors, sections: [{heading, text, words}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.pdf_sections(pdf_path)
+
+
+def sentence_diff(old: str, new: str) -> dict:
+    """两版本文本逐句对照：新增/删除/修改清单（改稿对照）。
+
+    Args:
+        old: 旧版文本。
+        new: 新版文本。
+
+    Returns:
+        dict：{ok, added, removed, modified: [{removed, modified_to, similarity}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.sentence_diff(old, new)
+
+
+def venue_match(title: str, abstract: str, venues: list) -> dict:
+    """论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。
+
+    Args:
+        title: 论文标题。
+        abstract: 摘要。
+        venues: [{name, keywords: [..]}]。
+
+    Returns:
+        dict：{ok, matches: [{name, score, matched}]}（按分排序）。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.venue_match(title, abstract, venues)
+
+
+def terminology_check(text: str) -> dict:
+    """术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, n_inconsistent, inconsistent: [{canonical, variants, n}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.terminology_check(text)
+
+
+def ref_format_check(references_text: str) -> dict:
+    """参考文献格式一致性：编号断档/缺年份/作者风格混杂。
+
+    Args:
+        references_text: References 段文本。
+
+    Returns:
+        dict：{ok, n_entries, issues: [...]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.ref_format_check(references_text)
+
+
+def outline_compare(outline: list, text: str) -> dict:
+    """大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。
+
+    Args:
+        outline: 计划章节名列表。
+        text: 正文（# 标题行识别章节）。
+
+    Returns:
+        dict：{ok, planned, written, missing_sections, extra_sections, coverage_pct}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.outline_compare(outline, text)
+
+
+def claims_extractor(text: str) -> dict:
+    """从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, claims: [{claim, type, has_number, checkable}], checkable_count}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.claims_extractor(text)
+
+
+def conflict_check(text: str) -> dict:
+    """利益冲突（COI）声明检查：声明存在性/资助说明/缺项。
+
+    Args:
+        text: 论文相关段落（含 COI/Acknowledgement）。
+
+    Returns:
+        dict：{ok, has_coi_statement, has_funding_note, declares_none, issues}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.conflict_check(text)
 
 
 def research_templates() -> dict:

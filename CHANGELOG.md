@@ -102,3 +102,25 @@ English summary: see the bottom section.
   full commit history.
 - The project is pre-1.0: API stability is not guaranteed, and landing the
   `core/` synchronisation may introduce breaking changes.
+
+## 0.3.x（2026-12-19/20）
+
+### 内核
+- 文献智能：BM25 检索、引用网络、缺口分析、互查矩阵
+- 写作质检：TF-IDF 关键词、可读性、引用密度、库统计、PDF 分节
+- 改稿：逐句对照、投稿匹配、术语一致性、参考文献格式、大纲比对
+- 审稿辅助：论断抽取、COI 检查
+- 统计分析：t 检验+效应量、作者消歧、时序趋势、综述初稿、PDF 一键链
+- 文献：BM25/Zotero 双向/arXiv 一键链/CSL JSON/去重合并
+
+### Agent
+- OpenCode 八件套（read/write/edit/shell/glob/grep/webfetch/websearch）
+- 权限 ask/allow/deny + 会话记忆；只读工具 TTL 缓存；自家目录写免审批
+- subagent / question / todo / notify / self_check / context_pack / batch_tools / tool_search / session_summary
+
+### 桌面 UI
+- /home 总览（验证率/假设/截稿/实验/性能五区块）、/papers、/net、/gaps、/read、/data、/plan、/exp、/hypo、/dead
+- 工具卡流式状态、parts 转组渲染、审批三选一
+
+### 发布
+- v0.3.1 Release 自动附 Windows 安装器 + macOS dmg（release-attach 工作流）

@@ -162,14 +162,8 @@ def dispatch(name: str, args: dict) -> dict:
             return {"ok": True, "result": hit[1], "cached": True}
     try:
         result = fn(**cleaned)
-    except Exception as first_err:  # noqa: BLE001 — T37-22 只读失败自动重试一次
-        if cacheable:
-            try:
-                result = fn(**cleaned)
-            except Exception as e:  # noqa: BLE001
-                return {"ok": False, "error": f"{type(e).__name__}: {e}"}
-        else:
-            return {"ok": False, "error": f"{type(first_err).__name__}: {first_err}"}
+    except Exception as e:  # noqa: BLE001 — 契约要求全捕获转 error 字符串
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     try:
         result = _roundtrip(result)
     except (TypeError, ValueError):

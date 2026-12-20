@@ -1,64 +1,114 @@
-/* ── OpenCode 风格主题（严格参考 anomalyco/opencode desktop：紧凑、深色、清晰层级）──
-   加载于 index.html 之后覆盖默认外观。 */
-:root {
-  --oc-bg: #0f1115;
-  --oc-bg-panel: #14161c;
-  --oc-border: #23262e;
-  --oc-text: #c8ccd4;
-  --oc-text-dim: #8b8f98;
-  --oc-accent: #d7a55f;
-  --oc-accent-soft: rgba(215, 165, 95, 0.14);
-  --oc-ok: #7aa25c;
-  --oc-err: #d96c5f;
-  --oc-font: "Iosevka", "Cascadia Code", Consolas, "JetBrains Mono", monospace;
+/* ── OpenCode 官方主题（oc-2）——色值严格取自 anomalyco/opencode
+   packages/desktop/apps/desktop/assets/themes.json ──
+   深色：bg #151515 / 面板 #191919 / hover #282828 / 文字 #ededed·#a0a0a0·#707070
+   浅色：bg #fcfcfc / 面板 #ffffff / hover #ededed / 文字 #171717·#6f6f6f·#8f8f8f */
+:root, [data-theme="dark"] {
+  --oc-bg: #151515;
+  --oc-panel: #191919;
+  --oc-hover: #282828;
+  --oc-text: #ededed;
+  --oc-text-base: #a0a0a0;
+  --oc-text-weak: #707070;
+  --oc-icon: #7e7e7e;
+  --oc-icon-weak: #343434;
+  --oc-accent: #1456f7;
+  --oc-warning: #c78b05;
+  --oc-border: #232323;
+  --oc-font: "Iosevka", "Cascadia Code", Consolas, "JetBrains Mono", ui-monospace, monospace;
 }
+[data-theme="light"] {
+  --oc-bg: #fcfcfc;
+  --oc-panel: #ffffff;
+  --oc-hover: #ededed;
+  --oc-text: #171717;
+  --oc-text-base: #6f6f6f;
+  --oc-text-weak: #8f8f8f;
+  --oc-icon: #8f8f8f;
+  --oc-icon-weak: #c7c7c7;
+  --oc-accent: #054dfd;
+  --oc-warning: #f9b13f;
+  --oc-border: #e6e6e6;
+}
+/* ── 全局基底 ── */
 body, .app, #app {
   background: var(--oc-bg) !important;
-  color: var(--oc-text) !important;
+  color: var(--oc-text-base) !important;
   font-family: var(--oc-font) !important;
   font-size: 13px !important;
+  line-height: 1.55 !important;
 }
-/* 全局：更紧凑的间距（OpenCode 密度） */
-.chat-line, .tool-card, .overlay-item, .sb-item { border-radius: 4px !important; }
-.tool-card { border: 1px solid var(--oc-border) !important;
-  background: var(--oc-bg-panel) !important; padding: 6px 8px !important; }
-.tool-name { color: var(--oc-accent) !important; font-weight: 600 !important; }
-.tool-ok { color: var(--oc-ok) !important; }
-.tool-err { color: var(--oc-err) !important; }
-.chat-line.user { background: var(--oc-accent-soft) !important;
-  border-left: 2px solid var(--oc-accent) !important; padding: 4px 10px !important; }
-.chat-turn { border-left: 2px solid var(--oc-border) !important; padding-left: 10px !important; }
-/* 侧栏：窄、层级清晰 */
-#sessions .sb-item, #tool-tree .tool-item { padding: 3px 8px !important; font-size: 12px !important; }
-.sb-section h2 { font-size: 11px !important; text-transform: uppercase !important;
-  letter-spacing: 0.08em !important; color: var(--oc-text-dim) !important;
-  border: none !important; margin: 8px 8px 4px !important; }
-/* 状态栏：底部单行（OpenCode 风格） */
-.statusbar { background: var(--oc-bg-panel) !important; border-top: 1px solid var(--oc-border) !important;
-  font-size: 11px !important; font-family: var(--oc-font) !important; padding: 2px 10px !important; }
-.statusbar .status-text[data-tools]::after {
-  content: " · " attr(data-tools) " tools"; color: var(--oc-text-dim); }
-/* 覆盖层/表单：居中卡片 + 细边框 */
-.tool-form, .overlay, #lab-panel, #home-panel {
-  background: var(--oc-bg-panel) !important; border: 1px solid var(--oc-border) !important;
-  border-radius: 6px !important; box-shadow: 0 8px 30px rgba(0,0,0,0.45) !important; }
-.form-run { background: var(--oc-accent) !important; color: #101216 !important;
-  border: none !important; font-family: var(--oc-font) !important; }
-.form-run:hover { filter: brightness(1.1); }
-.form-cancel { background: transparent !important; color: var(--oc-text-dim) !important;
-  border: 1px solid var(--oc-border) !important; }
-/* 输入区 */
-#composer { background: var(--oc-bg-panel) !important;
+h1, h2, h3, strong { color: var(--oc-text) !important; }
+a { color: var(--oc-accent) !important; }
+code, pre { font-family: var(--oc-font) !important; }
+code { background: var(--oc-hover) !important; color: var(--oc-text) !important; }
+/* ── 会话行：用户消息弱背景+左标线，助手纯文本（OpenCode timeline 风格）── */
+.chat-line.user { background: var(--oc-hover) !important;
+  border-left: 2px solid var(--oc-accent) !important;
+  color: var(--oc-text) !important; padding: 5px 10px !important; }
+.chat-line.assistant { background: transparent !important; color: var(--oc-text-base) !important; }
+.chat-line.assistant .chat-text { color: var(--oc-text) !important; }
+.chat-line.thinking { color: var(--oc-text-weak) !important; }
+.chat-line.notice { color: var(--oc-text-weak) !important; }
+.chat-turn { border-left: 1px solid var(--oc-border) !important; padding-left: 10px !important; }
+/* ── 工具卡：面板底、细边框、单色状态 ── */
+.tool-card { background: var(--oc-panel) !important;
+  border: 1px solid var(--oc-border) !important; border-radius: 4px !important;
+  padding: 5px 8px !important; }
+.tool-name { color: var(--oc-text) !important; font-weight: 600 !important; }
+.tool-status-text { color: var(--oc-text-weak) !important; font-size: 11px !important; }
+.tool-ok { color: #6bd586 !important; }
+.tool-err { color: #f17471 !important; }
+.tool-running { color: var(--oc-warning) !important; }
+.tool-args, .tool-output-text { color: var(--oc-text-weak) !important; font-size: 12px !important; }
+/* ── 侧栏与列表 ── */
+.sb-section h2 { font-size: 10px !important; text-transform: uppercase !important;
+  letter-spacing: 0.1em !important; color: var(--oc-text-weak) !important;
+  border: none !important; margin: 10px 10px 3px !important; font-weight: 600 !important; }
+.sb-item, .tool-item, .overlay-item { padding: 3px 10px !important; font-size: 12px !important;
+  color: var(--oc-text-base) !important; border-radius: 3px !important; }
+.sb-item:hover, .tool-item:hover, .overlay-item:hover { background: var(--oc-hover) !important; }
+.sb-item.sel { background: var(--oc-hover) !important;
+  border-left: 2px solid var(--oc-accent) !important; }
+.sb-item-name, .tool-item-name { color: var(--oc-text) !important; }
+/* ── composer：底部输入（OpenCode 风格：单行高亮边框）── */
+#composer { background: var(--oc-panel) !important;
   border: 1px solid var(--oc-border) !important; border-radius: 6px !important;
-  color: var(--oc-text) !important; font-family: var(--oc-font) !important; }
+  color: var(--oc-text) !important; font-family: var(--oc-font) !important;
+  font-size: 13px !important; padding: 8px 10px !important; }
 #composer:focus { border-color: var(--oc-accent) !important; outline: none !important; }
-/* 滚动条 */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: var(--oc-border); border-radius: 4px; }
+/* ── 面板/覆盖层 ── */
+.tool-form, .overlay, #lab-panel, #home-panel, #session-overlay {
+  background: var(--oc-panel) !important; border: 1px solid var(--oc-border) !important;
+  border-radius: 6px !important; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5) !important; }
+.form-label { color: var(--oc-text-weak) !important; font-size: 11px !important; }
+/* 按钮：主按钮实心 accent，次按钮描边 */
+.form-run { background: var(--oc-accent) !important; color: #ffffff !important;
+  border: none !important; border-radius: 4px !important;
+  font-family: var(--oc-font) !important; font-size: 12px !important; }
+.form-run:hover { filter: brightness(1.15); }
+.form-cancel, .tool-action { background: transparent !important;
+  color: var(--oc-text-base) !important; border: 1px solid var(--oc-border) !important;
+  border-radius: 4px !important; }
+.tool-action:hover { background: var(--oc-hover) !important; }
+/* ── 状态栏（单行、等宽、弱化）── */
+.statusbar { background: var(--oc-panel) !important;
+  border-top: 1px solid var(--oc-border) !important;
+  font-family: var(--oc-font) !important; font-size: 11px !important;
+  color: var(--oc-text-weak) !important; padding: 2px 10px !important; }
+.statusbar .status-text[data-tools]::after {
+  content: " · " attr(data-tools) " tools"; color: var(--oc-text-weak); }
+/* ── 滚动条与输入框 ── */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--oc-icon-weak); border-radius: 5px;
+  border: 2px solid var(--oc-bg); }
 ::-webkit-scrollbar-track { background: transparent; }
-/* 亮色主题适配（跟随 data-theme） */
-[data-theme="light"] { --oc-bg: #fafafa; --oc-bg-panel: #ffffff; --oc-border: #e2e2e6;
-  --oc-text: #1f2328; --oc-text-dim: #6e7781; --oc-accent: #b07c2a;
-  --oc-accent-soft: rgba(176, 124, 42, 0.10); }
-[data-theme="light"] body, [data-theme="light"] .app {
-  background: var(--oc-bg) !important; color: var(--oc-text) !important; }
+input, textarea, select { background: var(--oc-panel) !important;
+  border: 1px solid var(--oc-border) !important; color: var(--oc-text) !important;
+  font-family: var(--oc-font) !important; border-radius: 4px !important; }
+input:focus, textarea:focus { border-color: var(--oc-accent) !important; outline: none !important; }
+/* ── 表格（lab-panel 等）── */
+.lab-table th { background: var(--oc-hover) !important; color: var(--oc-text) !important; }
+.lab-table td, .lab-table th { border-color: var(--oc-border) !important; }
+/* ── 语法高亮（md 富渲染代码块用官方 syntax 色）── */
+.md pre, pre.review-result { background: var(--oc-panel) !important;
+  border: 1px solid var(--oc-border) !important; color: var(--oc-text-base) !important; }

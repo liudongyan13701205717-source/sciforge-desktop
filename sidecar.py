@@ -37,12 +37,24 @@ class Handler(BaseHTTPRequestHandler):
         from gui import tool_registry as tr
         from sessions import session_store
 
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
         try:
             if path == "/health":
                 self._send({"status": "ok"})
             elif path == "/manifest":
                 self._send(tr.runtime_manifest())
+            elif path == "/config":
+                from pathlib import Path as _P
+                cfg_p = _P.home() / ".sciforge-desktop" / "oc-config.json"
+                self._send(json.loads(cfg_p.read_text(encoding="utf-8"))
+                           if cfg_p.is_file() else {})
+            elif path == "/config" and query.startswith("set="):
+                from pathlib import Path as _P
+                import urllib.parse as _up
+                cfg_p = _P.home() / ".sciforge-desktop" / "oc-config.json"
+                cfg_p.parent.mkdir(parents=True, exist_ok=True)
+                cfg_p.write_text(_up.unquote(query[4:]), encoding="utf-8")
+                self._send({"ok": True})
             elif path == "/sessions":
                 self._send({"sessions": session_store.list_sessions()})
             elif path.startswith("/session/"):
@@ -64,7 +76,13 @@ class Handler(BaseHTTPRequestHandler):
             self._send({"error": f"bad body: {e}"}, 400)
             return
         try:
-            if path == "/dispatch":
+            if path == "/config":
+                from pathlib import Path as _P
+                cfg_p = _P.home() / ".sciforge-desktop" / "oc-config.json"
+                cfg_p.parent.mkdir(parents=True, exist_ok=True)
+                cfg_p.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+                self._send({"ok": True})
+            elif path == "/dispatch":
                 self._send(tr.dispatch(str(payload.get("name", "")),
                                        payload.get("args") or {}))
             else:

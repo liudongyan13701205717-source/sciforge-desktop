@@ -172,9 +172,9 @@ def test_integration_real_server():
     src = SOURCE_SERVER.read_text(encoding="utf-8")
     tools = gen.extract_tools(src)
     gen.assign_groups(tools)
-    assert len(tools) == 176
+    assert len(tools) == 182
     names = [t["name"] for t in tools]
-    assert len(set(names)) == 176
+    assert len(set(names)) == 182
     known = {title for title, _ in gen.GROUPS} | {"其他"}
     assert {t["group"] for t in tools} <= known
     for t in tools:

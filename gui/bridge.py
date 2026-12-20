@@ -272,6 +272,24 @@ def _create_backend_class() -> type:
                 return self._run_subagent(args)
             if name == "question":
                 return self._run_question(args)
+            if name == "notify":
+                msg = str((args or {}).get("message") or "").strip()
+                level = str((args or {}).get("level") or "info")
+                if msg:
+                    self.emit_event({"kind": "tool_status", "name": "notify",
+                                     "status": ("⚠ " if level in ("warn", "err") else "● ") + msg[:120]})
+                return {"ok": True, "result": {"notified": bool(msg)}}
+            # T41：focus 白名单——限定时 agent 只能调白名单内工具
+            try:
+                focus_p = Path.home() / ".sciforge-desktop" / "focus.json"
+                if focus_p.is_file():
+                    allowed = json.loads(focus_p.read_text(encoding="utf-8"))
+                    if allowed and name not in allowed:
+                        return {"ok": False, "error": (
+                            f"{name} 不在会话白名单内（focus 限定 {len(allowed)} 个工具）。"
+                            "可用 focus_set([]) 解除。")}
+            except (OSError, json.JSONDecodeError):
+                pass
             call_id = self._last_call_id or f"call-{name}-{int(time.time() * 1000)}"
             entry = tool_registry.tool_entry(name)
             if entry is not None and entry.get("needs_approval"):

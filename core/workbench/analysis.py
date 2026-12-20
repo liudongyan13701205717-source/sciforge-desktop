@@ -341,3 +341,156 @@ def pdf_sections(pdf_path: str) -> dict[str, Any]:
     return {"ok": True, "title": getattr(res, "title", "") or "",
             "authors": getattr(res, "authors", []) or [],
             "sections": sections, "n_sections": len(sections)}
+
+
+# ---------- T37-2: 修改对照 / 投稿匹配 / 术语一致性 / 引文格式 / 大纲比对 ----------
+
+def sentence_diff(old: str, new: str) -> dict[str, Any]:
+    """两版本文本逐句对照：新增/删除/修改的句子清单（改稿对照）。"""
+    old_s = [x.strip() for x in re.split(r"(?<=[.!?。！？])\s+", str(old or "")) if x.strip()]
+    new_s = [x.strip() for x in re.split(r"(?<=[.!?。！？])\s+", str(new or "")) if x.strip()]
+    old_set, new_set = set(old_s), set(new_s)
+    added = [x for x in new_s if x not in old_set]
+    removed = [x for x in old_s if x not in new_set]
+    similar = []
+    for rm in removed[:30]:
+        best, score = None, 0.0
+        for ad in added[:30]:
+            inter = len(set(_tokens(rm)) & set(_tokens(ad)))
+            union = len(set(_tokens(rm)) | set(_tokens(ad))) or 1
+            if inter / union > score:
+                best, score = ad, inter / union
+        if best and score >= 0.5:
+            similar.append({"removed": rm[:120], "modified_to": best[:120],
+                            "similarity": round(score, 2)})
+    return {"ok": True, "added": [x[:120] for x in added[:20]],
+            "removed": [x[:120] for x in removed[:20]],
+            "modified": similar, "n_added": len(added), "n_removed": len(removed)}
+
+
+def venue_match(title: str, abstract: str, venues: list) -> dict[str, Any]:
+    """论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合，轻量启发式）。"""
+    title = str(title or "")
+    abstract = str(abstract or "")
+    if not venues:
+        return {"ok": False, "error": "venues 为空（[{name, keywords: [..]}]）"}
+    doc = set(_tokens(title + " " + abstract))
+    scored = []
+    for v in venues:
+        kws = set(_tokens(" ".join(v.get("keywords", []) or []) + " " + str(v.get("name", ""))))
+        inter = len(doc & kws)
+        score = round(inter / max(1, len(kws)), 3)
+        scored.append({"name": v.get("name", ""), "score": score,
+                       "matched": sorted(doc & kws)[:8]})
+    scored.sort(key=lambda x: -x["score"])
+    return {"ok": True, "matches": scored[:10]}
+
+
+def terminology_check(text: str) -> dict[str, Any]:
+    """术语一致性：检测同一概念的多种写法（连字符/大小写/单复数变体）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    words = re.findall(r"[A-Za-z][A-Za-z\-]+", text)
+    groups: dict[str, set] = defaultdict(set)
+    for w in words:
+        groups.setdefault(w.lower().replace("-", ""), set()).add(w)
+    inconsistent = []
+    for canon, variants in groups.items():
+        if len(variants) > 1:
+            inconsistent.append({"canonical": canon, "variants": sorted(variants),
+                                 "n": sum(words.count(v) for v in variants)})
+    inconsistent.sort(key=lambda x: -x["n"])
+    return {"ok": True, "n_inconsistent": len(inconsistent),
+            "inconsistent": inconsistent[:20]}
+
+
+def ref_format_check(references_text: str) -> dict[str, Any]:
+    """参考文献格式一致性：编号连续性/年份缺失/作者格式混杂检测。"""
+    text = str(references_text or "")
+    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
+    entries = []
+    for ln in lines:
+        m = re.match(r"^\[?(\d{1,3})\]?\s+(.+)$", ln)
+        if m:
+            entries.append((int(m.group(1)), m.group(2)))
+    if len(entries) < 2:
+        return {"ok": False, "error": "识别到的编号条目不足 2 条"}
+    issues = []
+    nums = [n for n, _ in entries]
+    gaps = [n for n in range(nums[0], nums[-1] + 1) if n not in nums]
+    if gaps:
+        issues.append(f"编号断档：{gaps[:8]}")
+    no_year = [n for n, b in entries if not re.search(r"\b(19|20)\d{2}\b", b)]
+    if no_year:
+        issues.append(f"缺年份：{no_year[:8]}")
+    styles = Counter("etal" if re.search(r"et\s+al", b, re.I) else "list" for _, b in entries)
+    if len(styles) > 1:
+        issues.append(f"作者列出风格混杂：{dict(styles)}")
+    return {"ok": True, "n_entries": len(entries), "issues": issues or ["格式一致"]}
+
+
+def outline_compare(outline: list, text: str) -> dict[str, Any]:
+    """大纲 vs 实际文章比对：计划章节是否都写了、正文是否有计划外章节。"""
+    plan = [_norm(o) for o in outline or [] if str(o).strip()]
+    if not plan:
+        return {"ok": False, "error": "outline 为空"}
+    body = [_norm(ln.lstrip("# ").strip()) for ln in str(text or "").split("\n")
+            if ln.strip().startswith("#")]
+    missing = [o for o in plan if not any(o in b or b in o for b in body)]
+    extra = [b for b in body if not any(o in b or b in o for o in plan)]
+    coverage = round((len(plan) - len(missing)) / len(plan) * 100)
+    return {"ok": True, "planned": len(plan), "written": len(body),
+            "missing_sections": missing, "extra_sections": extra,
+            "coverage_pct": coverage}
+
+
+# ---------- T37-3: 论断抽取 / 利益冲突检查 ----------
+
+_CLAIM_MARKERS = re.compile(
+    r"(?:we (?:propose|show|demonstrate|find|observe|achieve|present|introduce)|"
+    r"our (?:results?|experiments?|method|approach)|"
+    r"本文(?:提出|证明|发现|实现)|我们(?:提出|证明|发现)|"
+    r"(?:results?|experiments?) (?:show|demonstrate|indicate|suggest))", re.I)
+
+
+def claims_extractor(text: str) -> dict[str, Any]:
+    """从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    claims = []
+    for s in re.split(r"(?<=[.!?。！？])\s+", text):
+        s = s.strip()
+        m = _CLAIM_MARKERS.search(s)
+        if not m or len(s) < 20:
+            continue
+        kind = "method" if re.search(r"propose|present|introduce|提出", s, re.I) else \
+            "result" if re.search(r"show|demonstrate|achieve|results?|证明|发现", s, re.I) else \
+            "observation"
+        has_number = bool(re.search(r"\d+(\.\d+)?\s*%|\b\d+\.\d+\b", s))
+        claims.append({"claim": s[:250], "type": kind, "has_number": has_number,
+                       "checkable": bool(has_number or kind == "result")})
+    return {"ok": True, "count": len(claims), "claims": claims[:30],
+            "checkable_count": sum(1 for c in claims if c["checkable"])}
+
+
+def conflict_check(text: str) -> dict[str, Any]:
+    """利益冲突声明检查：是否存在 COI 声明、是否提及资助、常见缺项。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    low = _norm(text)
+    has_coi = bool(re.search(r"conflict[s]? of interest|利益冲突|competing interest", low))
+    has_funding = bool(re.search(r"fund(?:ed|ing)?|grant|资助|基金|supported by", low))
+    declares_none = bool(re.search(r"no conflict|无利益冲突|declare(s)? no", low))
+    issues = []
+    if not has_coi:
+        issues.append("未找到利益冲突（COI）声明章节")
+    if has_coi and not has_funding and not declares_none:
+        issues.append("有 COI 声明但未见资助说明")
+    if declares_none:
+        issues.append("已声明无利益冲突（无需处理）")
+        issues.pop(0)
+    return {"ok": True, "has_coi_statement": has_coi, "has_funding_note": has_funding,
+            "declares_none": declares_none, "issues": issues or ["COI 声明完整"]}

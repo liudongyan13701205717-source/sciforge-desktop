@@ -71,6 +71,8 @@ GROUPS = [
     ("交付与冲刺", ("research_sprint", "report_export", "md_to_latex", "perf_stats",
                   "papers_list")),
     ("文献智能", ("bm25_search", "citation_network", "research_gaps", "overlap_matrix")),
+    ("统计分析", ("t_test", "disambiguate_authors", "trend_analysis", "review_draft",
+                "paper_pipeline")),
 ]
 
 # needs_approval 工具集（Task 2 步骤 3：--write 后按 summary 关键词人工过目写死）

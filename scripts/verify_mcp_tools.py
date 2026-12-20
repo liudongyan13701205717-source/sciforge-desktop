@@ -45,6 +45,11 @@ SAFE_CALLS = {
     "bm25_search": {"query": "x", "documents": [{"id": "a", "text": "x 论文"}]},
     "research_gaps": {"topic": "x", "cards": [{"title": "a survey", "year": "2026"}]},
     "overlap_matrix": {"texts": ["aa bb cc dd", "aa bb cc ee"]},
+    "t_test": {"a": [8.2, 8.5, 8.9], "b": [7.1, 7.4, 7.8]},
+    "disambiguate_authors": {"cards": [{"title": "A", "authors": "Li, W.", "year": "2024"}]},
+    "trend_analysis": {"cards": [{"title": "pruning", "year": "2024"}, {"title": "pruning x", "year": "2025"}]},
+    "review_draft": {"topic": "x", "cards": [{"title": "a", "year": "2024"}, {"title": "b", "year": "2025"}, {"title": "c", "year": "2026"}]},
+    "paper_pipeline": {"pdf_path": "Z:/nope.pdf"},
     "write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "第一行\n第二行"},
     "read": {"path": str(_TMP_DIR / "verify_write.txt")},
     "edit": {"path": str(_TMP_DIR / "verify_write.txt"), "old_string": "第二行", "new_string": "第 2 行"},
@@ -89,7 +94,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 131")
+            print(f"发现工具: {len(names)} / 136")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:

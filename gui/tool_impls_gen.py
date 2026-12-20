@@ -1,8 +1,8 @@
-"""工具实现（131 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（136 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 0ae505ece14ece7ae2d0744acc40c1d7afd7f0dd
-生成日期：2026-12-19T14:16:48Z
+源：sciforge/sciforge/server.py @ 938da02c74c99e65d07ac5c5a0c77266841ebe4b
+生成日期：2026-12-20T02:16:26Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -1970,6 +1970,80 @@ def overlap_matrix(texts: list) -> dict:
     from core.workbench import core_research as _impl
 
     return _impl.overlap_matrix(texts)
+
+
+def t_test(a: list, b: list, paired: bool = False) -> dict:
+    """Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。
+
+    Args:
+        a: 第一组数值。
+        b: 第二组数值。
+        paired: 配对检验（等长），默认 false。
+
+    Returns:
+        dict：{ok, t, df, p_approx, cohens_d, effect, significant, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.t_test(a, b, paired=paired)
+
+
+def disambiguate_authors(cards: list) -> dict:
+    """作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n_authors, people: [{key, papers, year_span, titles}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.disambiguate_authors(cards)
+
+
+def trend_analysis(cards: list, top_n: int = 8) -> dict:
+    """时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。
+
+    Args:
+        cards: 文献卡片列表（需覆盖 ≥2 个年份）。
+        top_n: 每年取前 N 高频词，默认 8。
+
+    Returns:
+        dict：{ok, years, yearly_top, emerging, fading}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.trend_analysis(cards, top_n=top_n)
+
+
+def review_draft(topic: str, cards: list) -> dict:
+    """综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。
+
+    Args:
+        topic: 综述主题。
+        cards: 文献卡片（≥3 篇）。
+
+    Returns:
+        dict：{ok, markdown, themes, clustered, orphan}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.review_draft(topic, cards)
+
+
+def paper_pipeline(pdf_path: str) -> dict:
+    """PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。
+
+    Args:
+        pdf_path: 本地 PDF 路径（可来自 papers_list/arxiv_download）。
+
+    Returns:
+        dict：{ok, title, authors, sections, references: {count, cards}}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.paper_pipeline(pdf_path)
 
 
 def research_templates() -> dict:

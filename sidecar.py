@@ -121,7 +121,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send({"error": f"bad body: {e}"}, 400)
             return
         try:
-            if path == "/chat":
+            if path == "/sessions":
+                from sessions import session_store
+                sid = str(payload.get("session_id") or "").strip()
+                name = str(payload.get("name") or "").strip()
+                if not sid:
+                    sid = session_store.create_session(name or "新对话")
+                data = payload.get("data") or {"messages": payload.get("messages", [])}
+                session_store.save_session(sid, {"name": name or sid, "data": data})
+                self._send({"ok": True, "session_id": sid})
+            elif path == "/chat":
                 msg = str(payload.get("message") or "").strip()
                 if not msg:
                     self._send({"error": "message 为空"}, 400)

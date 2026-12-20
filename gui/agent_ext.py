@@ -254,6 +254,87 @@ def notify(message: str, level: str = "info") -> dict[str, Any]:
             "note": "bridge 拦截后转为状态栏通知"}
 
 
+def context_pack() -> dict[str, Any]:
+    """当前上下文包：todo + 会话/课题/存储摘要（agent 恢复工作状态用）。"""
+    pack: dict[str, Any] = {}
+    todo = todo_read()
+    pack["todo"] = todo.get("items", [])
+    pack["storage_dir"] = str(_ROOT_DIR)
+    pack["mcp_servers"] = [x.get("name") for x in _load_mcp_config()]
+    pack["skills"] = [x.name for x in (_SKILLS_DIR.iterdir() if _SKILLS_DIR.is_dir() else [])]
+    dl = _ROOT_DIR / "deadlines.json"
+    try:
+        pack["deadlines"] = json.loads(dl.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pack["deadlines"] = []
+    return {"ok": True, "pack": pack}
+
+
+def batch_tools(calls: list) -> dict[str, Any]:
+    """批量顺序执行多个**只读**工具（写/审批类直接拒绝），结果逐条返回。"""
+    from gui import tool_registry as _tr
+
+    if not calls or not isinstance(calls, list):
+        return {"ok": False, "error": "calls 为空（[{name, args}]）"}
+    results = []
+    for c in calls[:20]:
+        if not isinstance(c, dict):
+            continue
+        name = str(c.get("name", ""))
+        entry = _tr.tool_entry(name)
+        if entry is None:
+            results.append({"name": name, "ok": False, "error": "未知工具"})
+            continue
+        if entry.get("needs_approval"):
+            results.append({"name": name, "ok": False,
+                            "error": "batch_tools 仅限只读工具（该工具需审批）"})
+            continue
+        r = _tr.dispatch(name, c.get("args") or {})
+        results.append({"name": name, "ok": r.get("ok"), "result": r.get("result"),
+                        "error": r.get("error")})
+    return {"ok": True, "count": len(results), "results": results}
+
+
+def tool_search(keyword: str) -> dict[str, Any]:
+    """按关键词搜索工具清单（name/summary/分组匹配）。"""
+    from gui import tool_registry as _tr
+
+    kw = str(keyword or "").strip().lower()
+    if not kw:
+        return {"ok": False, "error": "keyword 为空"}
+    m = _tr.runtime_manifest()
+    hits = []
+    for t in m["tools"]:
+        blob = (t["name"] + " " + t.get("summary", "") + " " + t.get("group", "")).lower()
+        if kw in blob:
+            hits.append({"name": t["name"], "group": t["group"],
+                         "summary": t.get("summary", "")[:100],
+                         "needs_approval": t.get("needs_approval", False)})
+    return {"ok": True, "keyword": kw, "count": len(hits), "hits": hits[:20]}
+
+
+def session_summary(session_path: str = "") -> dict[str, Any]:
+    """会话统计摘要：消息数/工具调用/验证率/主题词（从会话 JSON 读取）。"""
+    path = Path(str(session_path or "").strip())
+    if not path.is_file():
+        return {"ok": False, "error": f"会话文件不存在: {session_path}"}
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        return {"ok": False, "error": f"JSON 解析失败: {e}"}
+    msgs = doc.get("data", {}).get("messages", [])
+    tools = defaultdict(int)
+    for x in msgs:
+        if x.get("t") == "tool":
+            tools[x.get("name", "")] += 1
+    ok_n = sum(1 for x in msgs if x.get("t") == "tool" and x.get("ok") is True)
+    runs = ok_n + sum(1 for x in msgs if x.get("t") == "tool" and x.get("ok") is False)
+    return {"ok": True, "name": doc.get("name", ""), "messages": len(msgs),
+            "tool_runs": runs,
+            "pass_rate": f"{round(ok_n / runs * 100)}%" if runs else "—",
+            "top_tools": tools.most_common(5)}
+
+
 def subagent(prompt: str = "") -> dict[str, Any]:
     """受限子任务（bridge._run_subagent 拦截实现；此处仅为直调兜底）。"""
     if not str(prompt or "").strip():
@@ -351,6 +432,33 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
             {"name": "level", "type": "str", "required": False, "default": "info",
              "desc": "info/ok/warn/err。"},
         ],
+        "needs_approval": False,
+    },
+    {
+        "name": "context_pack", "group": "Agent 基建",
+        "summary": "当前上下文包：todo/MCP/Skill/截稿摘要（agent 恢复工作状态）。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "batch_tools", "group": "Agent 基建",
+        "summary": "批量顺序执行多个只读工具（写/审批类拒绝）。",
+        "params": [{"name": "calls", "type": "list", "required": True, "default": None,
+                    "desc": "[{name, args}]，≤20 个。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "tool_search", "group": "Agent 基建",
+        "summary": "按关键词搜索工具清单（name/summary/分组）。",
+        "params": [{"name": "keyword", "type": "str", "required": True, "default": None,
+                    "desc": "关键词。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "session_summary", "group": "Agent 基建",
+        "summary": "会话统计摘要（消息/工具/验证率/主题词）。",
+        "params": [{"name": "session_path", "type": "str", "required": True, "default": None,
+                    "desc": "会话 JSON 路径（~/.sciforge-desktop/sessions/）。"}],
         "needs_approval": False,
     },
     {

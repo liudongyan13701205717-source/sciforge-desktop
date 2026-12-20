@@ -1,8 +1,8 @@
-"""工具实现（148 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（158 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 12a92d162fa8520ca09c283fa07e2c8ab1b2fc03
-生成日期：2026-12-20T08:25:28Z
+源：sciforge/sciforge/server.py @ 1a377e62afc6f858e5cfc6d4bb0c8618c2f5214d
+生成日期：2026-12-20T09:04:39Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -2217,6 +2217,157 @@ def conflict_check(text: str) -> dict:
     from core.workbench import analysis as _impl
 
     return _impl.conflict_check(text)
+
+
+def author_profile(cards: list, author: str) -> dict:
+    """作者全景：指定作者的论文/年份跨度/合作者 Top/venue 分布。
+
+    Args:
+        cards: 文献卡片列表。
+        author: 作者名（模糊匹配）。
+
+    Returns:
+        dict：{ok, n_papers, year_span, papers, top_coauthors, top_venues}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.author_profile(cards, author)
+
+
+def coauthor_graph(cards: list, top_n: int = 10) -> dict:
+    """合作者网络：作者节点+合著边（权重=合著次数）。
+
+    Args:
+        cards: 文献卡片列表。
+        top_n: Top 合作对数量，默认 10。
+
+    Returns:
+        dict：{ok, n_authors, n_edges, top_edges, top_authors}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.coauthor_graph(cards, top_n=top_n)
+
+
+def title_suggest(keywords: list, task: str = "") -> dict:
+    """标题生成建议：关键词 + 学术标题模式模板（6 条）。
+
+    Args:
+        keywords: 关键词列表（≥2）。
+        task: 应用任务（可选）。
+
+    Returns:
+        dict：{ok, titles: [...]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.title_suggest(keywords, task=task)
+
+
+def bibtex_validate(bibtex_text: str) -> dict:
+    """BibTeX 校验：必填字段（按类型）/重复 key。
+
+    Args:
+        bibtex_text: .bib 内容。
+
+    Returns:
+        dict：{ok, n_entries, issues: [...]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.bibtex_validate(bibtex_text)
+
+
+def doi_validate(dois: list) -> dict:
+    """DOI 格式与前缀 checksum 校验（批量）。
+
+    Args:
+        dois: DOI 列表。
+
+    Returns:
+        dict：{ok, count, invalid, results: [{doi, valid, ...}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.doi_validate(dois)
+
+
+def url_check(urls: list, timeout: int = 15) -> dict:
+    """批量 URL 有效性检查（需真实网络）。
+
+    Args:
+        urls: URL 列表（≤30）。
+        timeout: 单个超时秒，默认 15。
+
+    Returns:
+        dict：{ok, count, bad, results: [{url, status, error}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.url_check(urls, timeout=timeout)
+
+
+def word_freq_compare(a: str, b: str, top_n: int = 10) -> dict:
+    """两文本词汇分布差异：各自独有高频词。
+
+    Args:
+        a: 文本 A。
+        b: 文本 B。
+        top_n: 各取前 N，默认 10。
+
+    Returns:
+        dict：{ok, only_a, only_b}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.word_freq_compare(a, b, top_n=top_n)
+
+
+def paragraph_flow(text: str) -> dict:
+    """段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。
+
+    Args:
+        text: 原文（空行分段）。
+
+    Returns:
+        dict：{ok, paragraphs, flow_markers, density, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.paragraph_flow(text)
+
+
+def limit_check(abstract_words: int = 0, figures: int = 0,
+                references: int = 0, limits: dict = None) -> dict:
+    """期刊限制 vs 实际：摘要字数/图数/文献数核对。
+
+    Args:
+        abstract_words: 实际摘要词数。
+        figures: 实际图数。
+        references: 实际文献数。
+        limits: {abstract_words, figures, references}（默认 250/8/60）。
+
+    Returns:
+        dict：{ok, checks: [...], limits}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.limit_check(abstract_words, figures, references, limits=limits)
+
+
+def author_contributions(authors: list, roles_hint: dict = None) -> dict:
+    """CRediT 作者贡献声明骨架（14 角色，人工确认）。
+
+    Args:
+        authors: 作者列表。
+        roles_hint: {作者: [角色]}（可选，默认 Investigation）。
+
+    Returns:
+        dict：{ok, markdown, roles}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.author_contributions(authors, roles_hint=roles_hint)
 
 
 def research_templates() -> dict:

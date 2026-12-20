@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from sciforge.workbench.archive import _norm
-from sciforge.workbench.lab import citation_extract
+from sciforge.workbench.lab import _offline, citation_extract
 from sciforge.workbench.core_research import _tokens
 
 
@@ -494,3 +494,250 @@ def conflict_check(text: str) -> dict[str, Any]:
         issues.pop(0)
     return {"ok": True, "has_coi_statement": has_coi, "has_funding_note": has_funding,
             "declares_none": declares_none, "issues": issues or ["COI 声明完整"]}
+
+
+# ---------- T38 核心 1-5: 作者全景 / 合作者网络 / 标题建议 / BibTeX 校验 / DOI 校验 ----------
+
+def author_profile(cards: list, author: str) -> dict[str, Any]:
+    """作者全景：指定作者的论文/年份跨度/合作者/venue 分布。"""
+    author = _norm(author)
+    if not author:
+        return {"ok": False, "error": "author 为空"}
+    if not cards:
+        return {"ok": False, "error": "卡片为空"}
+    papers = []
+    coauthors = Counter()
+    venues = Counter()
+    years = []
+    for c in cards:
+        names = [a.strip() for a in str(c.get("authors", "")).split(" and ") if a.strip()]
+        hit = [a for a in names if author in _norm(a) or _norm(a) in author]
+        if not hit:
+            continue
+        papers.append({"title": c.get("title", ""), "year": c.get("year", ""),
+                       "venue": c.get("venue", "")})
+        years.extend(int(c["year"]) for c2 in [c] if str(c.get("year", "")).isdigit())
+        for a in names:
+            if author not in _norm(a):
+                coauthors[a] += 1
+        if c.get("venue"):
+            venues[_norm(c["venue"])] += 1
+    if not papers:
+        return {"ok": False, "error": f"未找到作者 {author} 的论文"}
+    return {"ok": True, "author": author, "n_papers": len(papers),
+            "year_span": f"{min(years)}–{max(years)}" if years else "—",
+            "papers": papers[:20], "top_coauthors": coauthors.most_common(5),
+            "top_venues": venues.most_common(3)}
+
+
+def coauthor_graph(cards: list, top_n: int = 10) -> dict[str, Any]:
+    """合作者网络：作者为节点、合著为边（权重=合著次数），Top 合作对。"""
+    if not cards:
+        return {"ok": False, "error": "卡片为空"}
+    pair_count = Counter()
+    degree = Counter()
+    for c in cards:
+        names = sorted({_norm(a) for a in str(c.get("authors", "")).split(" and ")
+                        if a.strip()})
+        for i in range(len(names)):
+            degree[names[i]] += 1
+            for j in range(i + 1, len(names)):
+                pair_count[(names[i], names[j])] += 1
+    edges = [{"a": a, "b": b, "weight": w}
+             for (a, b), w in pair_count.most_common(max(1, int(top_n or 10)))]
+    return {"ok": True, "n_authors": len(degree), "n_edges": len(pair_count),
+            "top_edges": edges, "top_authors": degree.most_common(10)}
+
+
+_TITLE_PATTERNS = [
+    "{topic}: A {adj} Approach for {task}",
+    "{topic}: {result}",
+    "{adj} {topic} for {task}",
+    "Towards {adj} {topic}",
+]
+
+
+def title_suggest(keywords: list, task: str = "") -> dict[str, Any]:
+    """标题生成建议：关键词组合 + 学术标题模式模板。"""
+    kws = [str(k).strip() for k in (keywords or []) if str(k).strip()]
+    if len(kws) < 2:
+        return {"ok": False, "error": "至少 2 个关键词"}
+    topic = kws[0].title()
+    adj = (kws[1] if len(kws) > 1 else "novel").title()
+    task_w = (task or kws[-1]).title()
+    out = []
+    for pat in _TITLE_PATTERNS:
+        t = pat.format(topic=topic, adj=adj, task=task_w, result=f"{adj} {topic} Results")
+        out.append(t)
+    out.append(f"{topic} vs {adj}: A Comparative Study of {task_w}")
+    return {"ok": True, "titles": out[:6]}
+
+
+_BIB_REQUIRED = {
+    "article": ["title", "author", "journal", "year"],
+    "inproceedings": ["title", "author", "booktitle", "year"],
+    "book": ["title", "publisher", "year"],
+    "misc": ["title"],
+}
+
+
+def bibtex_validate(bibtex_text: str) -> dict[str, Any]:
+    """BibTeX 校验：必填字段（按类型）/重复 key/格式问题。"""
+    from sciforge.workbench.bibtex_import import parse_bibtex
+    r = parse_bibtex(bibtex_text)
+    if not r.get("ok"):
+        return r
+    issues = []
+    keys = []
+    for c in r["cards"]:
+        k = c["key"]
+        keys.append(k)
+        req = _BIB_REQUIRED.get(c["type"], ["title"])
+        body = c.get("bibtex", "")
+        for f in req:
+            if not c.get(f) and f + " =" not in body and f + "=" not in body:
+                issues.append(f"{k}: 缺 {f}")
+    dups = [k for k, n in Counter(keys).items() if n > 1]
+    if dups:
+        issues.append(f"重复 key：{dups}")
+    return {"ok": True, "n_entries": len(keys), "issues": issues or ["校验通过"]}
+
+
+def doi_validate(dois: list) -> dict[str, Any]:
+    """DOI 格式与 checksum 校验（10.xxxx/后缀，BAR 码校验和）。"""
+    if not dois:
+        return {"ok": False, "error": "dois 为空"}
+    out = []
+    for raw in dois:
+        d = str(raw).strip()
+        if d.lower().startswith("doi:"):
+            d = d[4:].strip()
+        m = re.match(r"^10\.\d{4,9}/\S+$", d)
+        if not m:
+            out.append({"doi": d, "valid": False, "error": "格式不符（10.NNNN/suffix）"})
+            continue
+        prefix, suffix = d.split("/", 1)
+        # publisher prefix 校验和（去点后加权 11 模）
+        pp = prefix[3:]
+        if not pp.isdigit():
+            out.append({"doi": d, "valid": False, "error": "prefix 非纯数字"})
+            continue
+        total = sum(int(ch) * (10 - i) for i, ch in enumerate(pp))
+        check = (11 - total % 11) % 11
+        expect = "X" if check == 10 else str(check)
+        actual = prefix[-1]
+        out.append({"doi": d, "valid": True,
+                    "prefix_checksum": "ok" if actual == expect else
+                    f"warn（预期 {expect}，实际 {actual}；旧前缀可能合法）"})
+    bad = sum(1 for o in out if not o["valid"])
+    return {"ok": True, "count": len(out), "invalid": bad, "results": out}
+
+
+# ---------- T38 核心 6-10: 链接检查 / 词汇对比 / 衔接 / 限制核对 / CRediT ----------
+
+def url_check(urls: list, timeout: int = 15) -> dict[str, Any]:
+    """批量 URL 有效性检查（HEAD/GET 状态码；离线模式优雅降级）。"""
+    import urllib.error
+    import urllib.request
+    if _offline():
+        return {"ok": False, "error": "离线模式"}
+    if not urls:
+        return {"ok": False, "error": "urls 为空"}
+    out = []
+    bad = 0
+    for u in urls[:30]:
+        u = str(u).strip()
+        if not u.startswith(("http://", "https://")):
+            out.append({"url": u, "status": None, "error": "非 http(s)"})
+            bad += 1
+            continue
+        try:
+            req = urllib.request.Request(u, method="HEAD",
+                                         headers={"User-Agent": "sciforge-agent/0.1"})
+            with urllib.request.urlopen(req, timeout=min(max(int(timeout or 15), 5), 60)) as resp:
+                status = resp.status
+            out.append({"url": u[:100], "status": status, "error": None})
+        except urllib.error.HTTPError as e:
+            out.append({"url": u[:100], "status": e.code, "error": f"HTTP {e.code}"})
+            bad += 1
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            out.append({"url": u[:100], "status": None, "error": str(e)[:80]})
+            bad += 1
+    return {"ok": True, "count": len(out), "bad": bad, "results": out}
+
+
+def word_freq_compare(a: str, b: str, top_n: int = 10) -> dict[str, Any]:
+    """两文本词汇分布差异：各自独有高频词（选题/改版对比）。"""
+    if not a.strip() or not b.strip():
+        return {"ok": False, "error": "两文本都需非空"}
+    ca = Counter(w for w in _tokens(a) if len(w) >= 3)
+    cb = Counter(w for w in _tokens(b) if len(w) >= 3)
+    only_a = Counter({w: n for w, n in ca.items() if cb.get(w, 0) == 0})
+    only_b = Counter({w: n for w, n in cb.items() if ca.get(w, 0) == 0})
+    return {"ok": True, "only_a": only_a.most_common(int(top_n or 10)),
+            "only_b": only_b.most_common(int(top_n or 10))}
+
+
+_FLOW_MARKERS = re.compile(
+    r"(however|therefore|moreover|furthermore|in addition|consequently|thus|"
+    r"first|second|finally|in contrast|similarly|另一方面|因此|然而|此外|综上|首先|其次|最后)", re.I)
+
+
+def paragraph_flow(text: str) -> dict[str, Any]:
+    """段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。"""
+    text = str(text or "").strip()
+    if not text:
+        return {"ok": False, "error": "文本为空"}
+    paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if len(paras) < 2:
+        return {"ok": True, "paragraphs": len(paras), "flow_markers": 0,
+                "density": 0, "verdict": "单段无需衔接"}
+    markers = sum(1 for p in paras[1:] if _FLOW_MARKERS.search(p[:120]))
+    density = round(markers / (len(paras) - 1), 2)
+    lens = [len(_tokens(p)) for p in paras]
+    variance = round(math.sqrt(_var(lens)), 1)
+    verdict = ("衔接良好" if density >= 0.5 else
+               f"衔接偏弱（{markers}/{len(paras) - 1} 段有衔接词，建议补 However/Therefore 等）")
+    return {"ok": True, "paragraphs": len(paras), "flow_markers": markers,
+            "density": density, "length_variance": variance, "verdict": verdict}
+
+
+def limit_check(abstract_words: int = 0, figures: int = 0, references: int = 0,
+                limits: dict | None = None) -> dict[str, Any]:
+    """期刊限制 vs 实际：字数/图数/文献数核对。"""
+    limits = limits or {}
+    lim_abs = int(limits.get("abstract_words", 250))
+    lim_fig = int(limits.get("figures", 8))
+    lim_ref = int(limits.get("references", 60))
+    out = []
+    if abstract_words and abstract_words > lim_abs:
+        out.append(f"摘要 {abstract_words} 词超限（≤{lim_abs}）")
+    if figures and figures > lim_fig:
+        out.append(f"图 {figures} 幅超限（≤{lim_fig}）")
+    if references and references > lim_ref:
+        out.append(f"参考文献 {references} 条超限（≤{lim_ref}）")
+    return {"ok": True, "checks": out or ["全部符合限制"],
+            "limits": {"abstract_words": lim_abs, "figures": lim_fig,
+                       "references": lim_ref}}
+
+
+_CREDIT_ROLES = ["Conceptualization", "Methodology", "Software", "Validation",
+                 "Formal analysis", "Investigation", "Data curation",
+                 "Writing – original draft", "Writing – review & editing",
+                 "Visualization", "Supervision", "Funding acquisition"]
+
+
+def author_contributions(authors: list, roles_hint: dict | None = None) -> dict[str, Any]:
+    """CRediT 作者贡献声明骨架（14 角色分配，人工确认）。"""
+    if not authors:
+        return {"ok": False, "error": "authors 为空"}
+    roles_hint = roles_hint or {}
+    lines = ["**CRediT author contributions**", ""]
+    for a in authors:
+        name = str(a).strip()
+        roles = roles_hint.get(name, ["Conceptualization", "Investigation"])
+        roles = [r for r in roles if r in _CREDIT_ROLES] or ["Investigation"]
+        lines.append(f"- **{name}**: {', '.join(roles)}.")
+    lines += ["", "> 请按实际贡献核对调整（CRediT 14 角色）。"]
+    return {"ok": True, "markdown": "\n".join(lines),
+            "roles": _CREDIT_ROLES}

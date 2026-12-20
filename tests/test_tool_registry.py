@@ -28,8 +28,8 @@ def _clear_cache():
 
 def test_load_manifest_default():
     doc = reg.load_manifest()
-    assert doc["count"] == 148
-    assert len(doc["tools"]) == 148
+    assert doc["count"] == 158
+    assert len(doc["tools"]) == 158
     for t in doc["tools"]:
         assert set(t) >= {"name", "group", "summary", "params",
                           "needs_approval", "source_commit"}

@@ -73,6 +73,11 @@ GROUPS = [
     ("文献智能", ("bm25_search", "citation_network", "research_gaps", "overlap_matrix")),
     ("统计分析", ("t_test", "disambiguate_authors", "trend_analysis", "review_draft",
                 "paper_pipeline")),
+    ("审稿辅助", ("claims_extractor", "conflict_check")),
+    ("文献智能·深度", ("author_profile", "coauthor_graph", "title_suggest",
+                    "bibtex_validate", "doi_validate", "url_check",
+                    "word_freq_compare", "paragraph_flow", "limit_check",
+                    "author_contributions")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

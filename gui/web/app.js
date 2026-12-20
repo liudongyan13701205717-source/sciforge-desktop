@@ -3475,13 +3475,28 @@
       saveSettings: function () {}, getSettings: function () { return '{}'; },
       bindCurrentSession: function () {}, updateProject: function () {},
     };
-    request('/manifest', undefined, function (r) {
-      var d = null; try { d = JSON.parse(r); } catch (e7) { /* ignore */ }
-      if (d) onManifest(JSON.stringify(d));
-    });
+    // T42：sidecar 启动竞态——manifest 失败重试（最多 20 次 × 1s）
+    var manifestRetries = 0;
+    function fetchManifest() {
+      request('/manifest', undefined, function (r) {
+        var d = null;
+        try { d = r ? JSON.parse(r) : null; } catch (e7) { /* ignore */ }
+        if (d && d.count) {
+          onManifest(JSON.stringify(d));
+        } else if (manifestRetries < 20) {
+          manifestRetries += 1;
+          setTimeout(fetchManifest, 1000);
+        }
+      });
+    }
+    fetchManifest();
+    fetchSessions();
+  }
+
+  function fetchSessions() {
     request('/sessions', undefined, function (r) {
-      var d = null; try { d = JSON.parse(r); } catch (e8) { /* ignore */ }
-      if (d) onSessions(JSON.stringify(d.sessions || []));
+      var d = null; try { d = r ? JSON.parse(r) : null; } catch (e8) { /* ignore */ }
+      if (d && d.sessions) onSessions(JSON.stringify(d.sessions));
     });
   }
 

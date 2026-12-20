@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -21,6 +22,43 @@ sys.path.insert(0, str(REPO_ROOT))
 
 def _json_bytes(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+
+
+# T43：LLM 对话循环事件流（后台线程跑 run_agent_turn，事件累积供轮询）
+_EVENTS: list[dict] = []
+_EVENTS_LOCK = threading.Lock()
+_AGENT_THREADS: list = []
+
+
+def _run_chat(message: str) -> None:
+    """后台跑一轮 agent 对话，事件追加到 _EVENTS。"""
+    from gui import tool_registry as tr
+
+    def _emit(ev):
+        with _EVENTS_LOCK:
+            _EVENTS.append(ev)
+
+    try:
+        cfg_path = Path.home() / ".sciforge-desktop" / "config.json"
+        cfg = {}
+        if cfg_path.is_file():
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if not cfg.get("api_key"):
+            _emit({"kind": "assistant_text",
+                   "text": "（sidecar）未配置 LLM API key。请在 ~/.sciforge-desktop/config.json "
+                           "填 provider/base_url/api_key/model 后重启 sidecar。"})
+            return
+        history = [{"t": "user", "text": message}]
+        from gui.llm.loop import run_agent_turn
+        new_entries = run_agent_turn(
+            cfg, tr.runtime_manifest(), history,
+            lambda name, args: tr.dispatch(name, args),
+            lambda ev: _emit(ev[1] if len(ev) > 1 else {"kind": str(ev[0])}),
+            threading.Event())
+        for e in new_entries:
+            _emit(e)
+    except Exception as e:  # noqa: BLE001
+        _emit({"kind": "error", "text": f"{type(e).__name__}: {str(e)[:150]}"})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -55,6 +93,13 @@ class Handler(BaseHTTPRequestHandler):
                 cfg_p.parent.mkdir(parents=True, exist_ok=True)
                 cfg_p.write_text(_up.unquote(query[4:]), encoding="utf-8")
                 self._send({"ok": True})
+            elif path == "/events":
+                query = self.path.partition("?")[2]
+                since = int(query.split("=")[1]) if "since=" in query else 0
+                with _EVENTS_LOCK:
+                    events = list(_EVENTS[since:])
+                self._send({"events": events, "next": since + len(events),
+                            "total": len(_EVENTS)})
             elif path == "/sessions":
                 self._send({"sessions": session_store.list_sessions()})
             elif path.startswith("/session/"):
@@ -76,7 +121,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send({"error": f"bad body: {e}"}, 400)
             return
         try:
-            if path == "/config":
+            if path == "/chat":
+                msg = str(payload.get("message") or "").strip()
+                if not msg:
+                    self._send({"error": "message 为空"}, 400)
+                    return
+                t = threading.Thread(target=_run_chat, args=(msg,), daemon=True)
+                t.start()
+                _AGENT_THREADS.append(t)
+                self._send({"ok": True, "poll": "/events"})
+            elif path == "/config":
                 from pathlib import Path as _P
                 cfg_p = _P.home() / ".sciforge-desktop" / "oc-config.json"
                 cfg_p.parent.mkdir(parents=True, exist_ok=True)

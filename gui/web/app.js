@@ -3433,11 +3433,9 @@
     state.backend = {
       sendMessage: function (t) {
         addChatLineSafely('user', t);
-        // sidecar 无 LLM 循环——回复占位 + 建议使用桌面 LLM 设置
-        setTimeout(function () {
-          onEvent({ kind: 'assistant_text', text:
-            '（sidecar 模式）已记录指令。LLM 对话需在 PySide6 桌面版配置；工具可用 /tools 或命令面板直接调用。' });
-        }, 100);
+        // T43：POST /chat → 后台 LLM 循环 → 轮询 /events 增量事件
+        request('/chat', { message: t }, function () { /* 已受理 */ });
+        startEventPolling();
       },
       runTool: function (name, argsJson) {
         // 经 sciforgeAPI.get 的 POST 重载（main.js ipc 'sciforge-post'）
@@ -3475,6 +3473,21 @@
       saveSettings: function () {}, getSettings: function () { return '{}'; },
       bindCurrentSession: function () {}, updateProject: function () {},
     };
+    // T43：事件轮询（增量 /events → onEvent）
+    var pollSince = 0;
+    var pollTimer = null;
+    function startEventPolling() {
+      if (pollTimer) return;
+      pollTimer = setInterval(function () {
+        request('/events?since=' + pollSince, undefined, function (r) {
+          var d = null; try { d = r ? JSON.parse(r) : null; } catch (pe) { /* ignore */ }
+          if (!d || !d.events) return;
+          pollSince = d.next || pollSince;
+          d.events.forEach(function (ev) { onEvent(ev); });
+        });
+      }, 800);
+    }
+
     // T42：sidecar 启动竞态——manifest 失败重试（最多 20 次 × 1s）
     var manifestRetries = 0;
     function fetchManifest() {

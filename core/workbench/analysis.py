@@ -82,8 +82,6 @@ def disambiguate_authors(cards: list) -> dict[str, Any]:
                                       "coauthors": _norm(str(c.get("authors", "")))})
     people = []
     for key, papers in sorted(clusters.items(), key=lambda kv: -len(kv[1])):
-        surnames = {p["raw"].split(",")[0].strip().lower() for p in papers}
-        # 同 key 但姓氏形态不同（如 Li vs LI）不拆分；这里 key 已归一
         people.append({"key": key, "papers": len(papers),
                        "year_span": f"{min((p['year'] for p in papers if str(p['year']).isdigit()), default='?')}"
                                     f"–{max((p['year'] for p in papers if str(p['year']).isdigit()), default='?')}",

@@ -1,8 +1,8 @@
-"""工具实现（158 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（170 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 1a377e62afc6f858e5cfc6d4bb0c8618c2f5214d
-生成日期：2026-12-20T09:04:39Z
+源：sciforge/sciforge/server.py @ fc785e29cdaeeb5eec6e6dc42462d7aac7837318
+生成日期：2026-12-20T09:32:32Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -2368,6 +2368,164 @@ def author_contributions(authors: list, roles_hint: dict = None) -> dict:
     from core.workbench import analysis as _impl
 
     return _impl.author_contributions(authors, roles_hint=roles_hint)
+
+
+def data_statement(has_public: bool = True, repo_url: str = "",
+                   contact: str = "corresponding author") -> dict:
+    """数据可用性声明骨架（公开/按需提供）。"""
+    from core.workbench import analysis as _impl
+
+    return _impl.data_statement(has_public, repo_url=repo_url, contact=contact)
+
+
+def code_availability(has_code: bool = True, repo_url: str = "") -> dict:
+    """代码可用性声明骨架。"""
+    from core.workbench import analysis as _impl
+
+    return _impl.code_availability(has_code, repo_url=repo_url)
+
+
+def rebuttal_tracker(reviews: list) -> dict:
+    """审稿意见逐条跟踪骨架（R{n}-{m} 编号 + 状态 + markdown）。
+
+    Args:
+        reviews: ["审稿人1意见文本", ...] 或 [{text}]。
+
+    Returns:
+        dict：{ok, count, items, markdown}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.rebuttal_tracker(reviews)
+
+
+def figure_inventory(text: str) -> dict:
+    """图表清单：正文 Figure/Table 提及位置核对。
+
+    Args:
+        text: 正文。
+
+    Returns:
+        dict：{ok, n_figures, declared, mentions}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.figure_inventory(text)
+
+
+def acronym_check(text: str) -> dict:
+    """缩写首次定义检查：未定义即用的缩写清单。
+
+    Args:
+        text: 正文。
+
+    Returns:
+        dict：{ok, n_acronyms, undefined_first_use: [...]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.acronym_check(text)
+
+
+def self_citation_rate(cards: list, author: str) -> dict:
+    """自引率（基于卡片 cited_authors 字段粗算）。
+
+    Args:
+        cards: 文献卡片（含 cited_authors 字段时才有效）。
+        author: 目标作者。
+
+    Returns:
+        dict：{ok, n_papers, n_citing_self, rate}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.self_citation_rate(cards, author)
+
+
+def paraphrase_check(sent_pairs: list) -> dict:
+    """同义改写检测：句对相似度（疑似改写区间判定）。
+
+    Args:
+        sent_pairs: [{a, b}]。
+
+    Returns:
+        dict：{ok, pairs, n_paraphrase}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.paraphrase_check(sent_pairs)
+
+
+def structure_suggest(paragraph: str) -> dict:
+    """段落 PEEL 结构建议（Point/Evidence/Explanation/Link）。
+
+    Args:
+        paragraph: 段落文本。
+
+    Returns:
+        dict：{ok, n_sentences, peel, missing, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.structure_suggest(paragraph)
+
+
+def pdf_table_extract(pdf_path: str) -> dict:
+    """PDF 表格启发式提取（多列数字行块）。
+
+    Args:
+        pdf_path: 本地 PDF。
+
+    Returns:
+        dict：{ok, n_tables, tables: [{rows, n_rows, n_cols}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.pdf_table_extract(pdf_path)
+
+
+def venue_stats(cards: list, venue: str) -> dict:
+    """单 venue 概览：发文量/主题词/作者。
+
+    Args:
+        cards: 文献卡片。
+        venue: 期刊/会议名（模糊匹配）。
+
+    Returns:
+        dict：{ok, n_papers, year_dist, top_words, top_authors}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.venue_stats(cards, venue)
+
+
+def topic_outline(topic: str, cards: list) -> dict:
+    """主题 → 综述大纲骨架（基于语料聚类 + 通用结构）。
+
+    Args:
+        topic: 主题。
+        cards: 文献卡片。
+
+    Returns:
+        dict：{ok, outline, n_sections, based_on}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.topic_outline(topic, cards)
+
+
+def polish_suggest(text: str) -> dict:
+    """改写建议清单：被动语态/超长句/模糊词。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, n_suggestions, suggestions: [{sentence, type, suggest}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.polish_suggest(text)
 
 
 def research_templates() -> dict:

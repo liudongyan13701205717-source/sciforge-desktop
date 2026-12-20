@@ -78,6 +78,10 @@ GROUPS = [
                     "bibtex_validate", "doi_validate", "url_check",
                     "word_freq_compare", "paragraph_flow", "limit_check",
                     "author_contributions")),
+    ("分析与质检·进阶", ("data_statement", "code_availability", "rebuttal_tracker",
+                      "figure_inventory", "acronym_check", "self_citation_rate",
+                      "paraphrase_check", "structure_suggest", "pdf_table_extract",
+                      "venue_stats", "topic_outline", "polish_suggest")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

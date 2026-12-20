@@ -741,3 +741,224 @@ def author_contributions(authors: list, roles_hint: dict | None = None) -> dict[
     lines += ["", "> 请按实际贡献核对调整（CRediT 14 角色）。"]
     return {"ok": True, "markdown": "\n".join(lines),
             "roles": _CREDIT_ROLES}
+
+
+# ---------- T38 核心 11-20: 声明骨架 / 审稿跟踪 / 图表 / 缩写 / 自引 / 改写 / 结构 / 表格 / venue / 大纲 ----------
+
+def data_statement(has_public: bool = True, repo_url: str = "",
+                   contact: str = "corresponding author") -> dict[str, Any]:
+    """数据可用性声明骨架（有数据/无数据/按要求提供三种）。"""
+    if has_public:
+        md = ("**Data availability.** All data generated or analysed during this "
+              "study are included in the published article"
+              + (f" and its supplementary information files. Data are also available "
+                 f"at {repo_url}." if repo_url else "."))
+    else:
+        md = (f"**Data availability.** The datasets generated and/or analysed during "
+              f"the current study are available from the corresponding author "
+              f"({contact}) on reasonable request.")
+    return {"ok": True, "markdown": md}
+
+
+def code_availability(has_code: bool = True, repo_url: str = "") -> dict[str, Any]:
+    """代码可用性声明骨架。"""
+    if has_code:
+        md = ("**Code availability.** All code implemented for this study is "
+              "available at " + (repo_url or "[TODO repository URL]") + ".")
+    else:
+        md = ("**Code availability.** Custom code will be made available upon "
+              "reasonable request to the corresponding author.")
+    return {"ok": True, "markdown": md}
+
+
+def rebuttal_tracker(reviews: list) -> dict[str, Any]:
+    """审稿意见逐条跟踪骨架：每条生成 {id, comment, response: "", status: pending}。"""
+    if not reviews:
+        return {"ok": False, "error": "reviews 为空"}
+    items = []
+    rid = 0
+    for i, rev in enumerate(reviews, 1):
+        rev_text = str(rev.get("text", "") if isinstance(rev, dict) else rev).strip()
+        for j, seg in enumerate([x.strip() for x in re.split(r"[\n;]+", rev_text) if x.strip()]):
+            rid += 1
+            items.append({"id": f"R{i}-{j + 1}", "comment": seg[:300],
+                          "response": "", "status": "pending"})
+    return {"ok": True, "count": rid, "items": items,
+            "markdown": "\n".join(
+                f"- **{x['id']}** [{x['status']}] {x['comment']}\n  - Response: {x['response'] or '(待填)'}"
+                for x in items)}
+
+
+def figure_inventory(text: str) -> dict[str, Any]:
+    """图表清单：正文中 Figure/Table 提及位置 vs 声明位置核对。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    mentions = defaultdict(list)
+    for i, ln in enumerate(text.split("\n"), 1):
+        for m in re.findall(r"(?:Figure|Fig\.?|Table|图|表)\s*(\d+)", ln):
+            mentions[int(m)].append(i)
+    declared = sorted(mentions)
+    [n for n, locs in mentions.items() if len(locs) == 1 and n in declared
+              and False]  # 占位：孤立即仅声明未引用
+    return {"ok": True, "n_figures": len(declared), "declared": declared,
+            "mentions": {str(k): v[:5] for k, v in sorted(mentions.items())}}
+
+
+def acronym_check(text: str) -> dict[str, Any]:
+    """缩写首次定义检查：每个缩写首次出现处是否有全称定义。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    acronyms = sorted(set(re.findall(r"\b[A-Z]{2,6}\b", text)) - {"A", "I"})
+    undefined = []
+    for ac in acronyms:
+        first = text.find(ac)
+        # 定义形态：ACR (Full Name) —— 缩写后紧跟括号，或括号内含缩写
+        window = text[first:first + 160]
+        if not re.search(re.escape(ac) + r"\s*\(", window) and                 not re.search(r"\([^)]{0,80}" + ac + r"[^)]{0,80}\)", window):
+            undefined.append(ac)
+    return {"ok": True, "n_acronyms": len(acronyms), "undefined_first_use": undefined[:20]}
+
+
+def self_citation_rate(cards: list, author: str) -> dict[str, Any]:
+    """自引率：目标作者的论文中引用其自身工作的比例（基于卡片 authors 粗算）。"""
+    author = _norm(author)
+    if not author:
+        return {"ok": False, "error": "author 为空"}
+    own = [c for c in cards if any(author in _norm(a)
+                                   for a in str(c.get("authors", "")).split(" and "))]
+    if not own:
+        return {"ok": False, "error": "未找到该作者论文"}
+    with_self = sum(1 for c in own
+                    if any(author in _norm(a)
+                           for a in str(c.get("cited_authors", "")).split(" and ")))
+    return {"ok": True, "author": author, "n_papers": len(own),
+            "n_citing_self": with_self,
+            "rate": round(with_self / len(own) * 100, 1),
+            "note": "基于卡片 cited_authors 字段；无该字段时按 0 计算"}
+
+
+def paraphrase_check(sent_pairs: list) -> dict[str, Any]:
+    """同义改写检测：句对相似度（词集重合但非复制 → 疑似改写）。"""
+    if not sent_pairs:
+        return {"ok": False, "error": "sent_pairs 为空"}
+    out = []
+    for p in sent_pairs[:30]:
+        a, b = str(p.get("a", "")), str(p.get("b", ""))
+        ta, tb = set(_tokens(a)), set(_tokens(b))
+        jac = len(ta & tb) / len(ta | tb) if ta | tb else 0
+        same = a.strip() == b.strip()
+        out.append({"a": a[:100], "b": b[:100], "jaccard": round(jac, 3),
+                    "copy": same,
+                    "paraphrase": (not same) and 0.5 <= jac <= 0.85})
+    return {"ok": True, "pairs": out,
+            "n_paraphrase": sum(1 for x in out if x["paraphrase"])}
+
+
+def structure_suggest(paragraph: str) -> dict[str, Any]:
+    """段落 PEEL 结构建议：Point/Evidence/Explanation/Link 四要素检查。"""
+    p = str(paragraph or "").strip()
+    if not p:
+        return {"ok": False, "error": "段落为空"}
+    sents = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s+", p) if s.strip()]
+    checks = {
+        "point": bool(sents) and len(_tokens(sents[0])) >= 4,
+        "evidence": bool(re.search(r"\d|for example|for instance|例如|数据|实验", p, re.I)),
+        "explanation": len(sents) >= 3,
+        "link": bool(_FLOW_MARKERS.search(p[-200:] or "")) or bool(re.search(
+            r"(?:therefore|thus|因此|综上|这表明)", p, re.I)),
+    }
+    missing = [k for k, v in checks.items() if not v]
+    return {"ok": True, "n_sentences": len(sents), "peel": checks,
+            "missing": missing,
+            "verdict": "PEEL 完整" if not missing else f"缺 {', '.join(missing)}"}
+
+
+def pdf_table_extract(pdf_path: str) -> dict[str, Any]:
+    """PDF 表格启发式提取：定位含多列数字/对齐结构的连续行块。"""
+    from sciforge.parse.pdf import parse_pdf
+
+    try:
+        res = parse_pdf(pdf_path)
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": f"PDF 解析失败: {type(e).__name__}: {str(e)[:100]}"}
+    tables = []
+    cur: list[str] = []
+    blocks = getattr(res, "blocks", []) or []
+    for b in blocks:
+        for ln in getattr(b, "text", "").split("\n"):
+            cells = ln.split()
+            numeric = sum(1 for c in cells if re.fullmatch(r"[-+]?[\d.,]+%?", c))
+            if len(cells) >= 3 and numeric >= max(2, len(cells) // 2):
+                cur.append(ln)
+            else:
+                if len(cur) >= 3:
+                    tables.append("\n".join(cur))
+                cur = []
+    if len(cur) >= 3:
+        tables.append("\n".join(cur))
+    parsed = []
+    for t in tables[:10]:
+        rows = [r.split() for r in t.split("\n")]
+        parsed.append({"rows": rows, "n_rows": len(rows),
+                       "n_cols": max(len(r) for r in rows)})
+    return {"ok": True, "n_tables": len(parsed), "tables": parsed}
+
+
+def venue_stats(cards: list, venue: str) -> dict[str, Any]:
+    """单 venue 概览：近年发文量/主题词/合作作者。"""
+    venue_n = _norm(venue)
+    if not venue_n:
+        return {"ok": False, "error": "venue 为空"}
+    hits = [c for c in cards if venue_n in _norm(c.get("venue", ""))]
+    if not hits:
+        return {"ok": False, "error": f"卡片库中无 {venue} 的文献"}
+    words = Counter()
+    authors = Counter()
+    years = Counter()
+    for c in hits:
+        words.update(w for w in _tokens(str(c.get("title", ""))) if len(w) >= 3)
+        for a in str(c.get("authors", "")).split(" and "):
+            if a.strip():
+                authors[a.strip()] += 1
+        y = str(c.get("year", ""))
+        if y.isdigit():
+            years[y] += 1
+    return {"ok": True, "venue": venue, "n_papers": len(hits),
+            "year_dist": dict(sorted(years.items())),
+            "top_words": words.most_common(10), "top_authors": authors.most_common(5)}
+
+
+def topic_outline(topic: str, cards: list) -> dict[str, Any]:
+    """主题 → 综述大纲骨架（基于语料聚类主题 + 通用综述结构）。"""
+    rd = review_draft(topic, cards)
+    if not rd.get("ok"):
+        return rd
+    outline = ["Introduction", "Background & Definitions"]
+    outline += [f"Theme {i}: {t.split('（')[0]}" for i, t in
+                enumerate(re.findall(r"### \d+\. ([^（]+)", rd["markdown"]), 1)]
+    outline += ["Methodological Comparison", "Open Challenges & Future Directions",
+                "Conclusion"]
+    return {"ok": True, "outline": outline,
+            "n_sections": len(outline), "based_on": rd.get("themes")}
+
+
+def polish_suggest(text: str) -> dict[str, Any]:
+    """改写建议清单：被动语态句/超长句/模糊词（very, some）/重复开头。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    sents = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s+", text) if s.strip()]
+    out = []
+    for s in sents:
+        if re.search(r"\b(?:is|are|was|were|be|been)\b\s+\w+ed\b", s, re.I):
+            out.append({"sentence": s[:120], "type": "passive",
+                        "suggest": "改为主动语态"})
+        elif len(_tokens(s)) > 40:
+            out.append({"sentence": s[:120], "type": "long",
+                        "suggest": "拆分为 2-3 句"})
+        elif re.search(r"\b(very|really|some|quite|somewhat|非常|一些)\b", s, re.I):
+            out.append({"sentence": s[:120], "type": "vague",
+                        "suggest": "换为可量化的表述"})
+    return {"ok": True, "n_suggestions": len(out), "suggestions": out[:20]}

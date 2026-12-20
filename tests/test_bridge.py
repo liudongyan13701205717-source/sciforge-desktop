@@ -89,8 +89,8 @@ def test_bootstrap_emits_manifest_and_sessions(app, backend, rec):
     _pump(app, backend)
     assert len(rec.manifests) == 1
     doc = rec.manifests[0]
-    # 运行时 manifest = core 158 + 桌面专有 Agent 基建 15
-    assert len(doc["tools"]) == 173
+    # 运行时 manifest = core 170 + 桌面专有 Agent 基建 15
+    assert len(doc["tools"]) == 185
     assert "Agent 基建" in {t["group"] for t in doc["tools"]}
     assert doc["source_commit"]
     assert rec.sessions == [[]]

@@ -8,9 +8,32 @@ from collections.abc import Sequence
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:
-    """serve 子命令：占位实现，后续接入 MCP 服务。"""
-    print("serve 子命令尚未实现（占位）")
-    return 0
+    """serve 子命令：本地 HTTP sidecar（Electron 渲染进程 ← → 内核）。"""
+    import sidecar as _sidecar_module
+    import threading
+
+    port = getattr(args, "port", 8791)
+    t = threading.Thread(
+        target=lambda: _sidecar_module.main.__wrapped__()
+        if hasattr(_sidecar_module.main, "__wrapped__") else _sidecar_module.main(),
+        daemon=True)
+    # sidecar.main 直接读 sys.argv——改为经其模块级 main(port) 形式：
+    import importlib
+    sc = importlib.import_module("sidecar")
+    t = threading.Thread(
+        target=lambda: HTTPServer(("127.0.0.1", port), sc.Handler).serve_forever(),
+        daemon=True)
+    t.start()
+    print(f"sciforge sidecar on http://127.0.0.1:{port}", flush=True)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        return 0
+
+
+import time  # noqa: E402
+from http.server import HTTPServer  # noqa: E402
 
 
 def _cmd_sessions(args: argparse.Namespace) -> int:
@@ -50,7 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="sciforge 桌面客户端",
     )
     sub = parser.add_subparsers(dest="command", required=False)
-    sub.add_parser("serve", help="启动本地服务（占位）")
+    p_serve = sub.add_parser("serve", help="启动本地 sidecar HTTP 服务")
+    p_serve.add_argument("--port", type=int, default=8791)
     sub.add_parser("sessions", help="列出本地会话")
     sub.add_parser("tools", help="列出 agent 基础工具")
     sub.add_parser("gui", help="打开桌面窗口（默认，无参数启动）")

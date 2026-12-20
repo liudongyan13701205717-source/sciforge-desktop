@@ -3464,6 +3464,15 @@
   }
 
   /* 供 Playwright / 后续任务做 DOM 断言。 */
+  // T39：Electron 环境——sidecar HTTP 桥（demo fallback 之前生效）
+  if (window.sciforgeAPI && !window.qt) {
+    window.__sidecarOnline = false;
+    window.sciforgeAPI.onSidecarStatus(function (st) {
+      window.__sidecarOnline = st === 'online';
+      var st2 = document.querySelector('.statusbar .status-text');
+      if (st2) st2.textContent = st === 'online' ? '● sidecar 已连接' : '● sidecar 离线（演示模式）';
+    });
+  }
   window.sciforge = {
     state: state,
     addUser: addUser,

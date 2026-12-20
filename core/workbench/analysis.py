@@ -1095,3 +1095,134 @@ def review_score_summary(scores: list) -> dict[str, Any]:
                  "一致偏负" if overall <= 4 else "分歧/中性")
     return {"ok": True, "n_reviewers": len(scores), "summary": summary,
             "overall_mean": round(overall, 2), "consensus": consensus}
+
+
+# ---------- T42 核心 1-6: 论断校验/摘要结构/关键词一致/文献时效/进度/引用平衡 ----------
+
+def claims_validate(claims: list, evidence_text: str) -> dict[str, Any]:
+    """论断 vs 证据文本比对：每条论断找证据支撑（词重合），无支撑标 unverified。"""
+    evidence_text = str(evidence_text or "")
+    if not claims:
+        return {"ok": False, "error": "claims 为空"}
+    if not evidence_text.strip():
+        return {"ok": False, "error": "evidence_text 为空"}
+    for w in _tokens(evidence_text):
+        pass
+    ev_set = set(_tokens(evidence_text))
+    out = []
+    verified = 0
+    for c in claims:
+        c_text = str(c.get("claim", "") if isinstance(c, dict) else c).strip()
+        toks = [w for w in _tokens(c_text) if len(w) >= 3]
+        if not toks:
+            continue
+        hit = sum(1 for w in set(toks) if w in ev_set)
+        cov = round(hit / len(set(toks)), 2)
+        status = "verified" if cov >= 0.5 else "partial" if cov >= 0.25 else "unverified"
+        if status == "verified":
+            verified += 1
+        out.append({"claim": c_text[:200], "coverage": cov, "status": status})
+    return {"ok": True, "count": len(out), "verified": verified,
+            "results": out,
+            "verdict": f"{verified}/{len(out)} 论断有证据支撑"}
+
+
+def abstract_structure_check(abstract: str) -> dict[str, Any]:
+    """摘要四段结构检查：背景/方法/结果/结论 各要素覆盖。"""
+    text = str(abstract or "").strip()
+    if not text:
+        return {"ok": False, "error": "摘要为空"}
+    markers = {
+        "background": r"however|recent|existing|尽管|然而|近年来|背景|存在",
+        "method": r"we propose|we present|we introduce|本文提出|我们提出|method|approach|framework",
+        "results": r"results?|experiments?|show|demonstrate|achieve|\d+(\.\d+)?%|实验|结果表明",
+        "conclusion": r"conclusion|suggest|implicat|future|表明|说明|意义|应用",
+    }
+    low = _norm(text)
+    found = {}
+    for k, pat in markers.items():
+        found[k] = bool(re.search(pat, low, re.I))
+    missing = [k for k, v in found.items() if not v]
+    return {"ok": True, "structure": found, "missing": missing,
+            "verdict": "四要素齐全" if not missing else f"缺 {', '.join(missing)}"}
+
+
+def keyword_consistency(text: str, keywords: list) -> dict[str, Any]:
+    """关键词全文一致性：每个关键词的出现频次与分布（首现位置）。"""
+    text = str(text or "")
+    if not keywords:
+        return {"ok": False, "error": "keywords 为空"}
+    out = []
+    for kw in keywords[:15]:
+        k = _norm(kw)
+        n = text.lower().count(k)
+        first = text.lower().find(k)
+        ratio = round(n / max(1, len(text.split())), 3)
+        out.append({"keyword": kw, "count": n, "first_char": first,
+                    "density": ratio, "present": n > 0})
+    absent = [x["keyword"] for x in out if not x["present"]]
+    return {"ok": True, "keywords": out,
+            "absent": absent,
+            "verdict": f"{len(out) - len(absent)}/{len(out)} 关键词出现"}
+
+
+def reference_recency(references_text: str, stale_years: int = 8) -> dict[str, Any]:
+    """参考文献时效性：近 5 年占比 / 最旧文献 / 超龄文献数。"""
+    text = str(references_text or "")
+    if not text.strip():
+        return {"ok": False, "error": "references 为空"}
+    years = [int(m.group(0)) for m in re.finditer(r"\b(?:19|20)\d{2}\b", text)]
+    years = [y for y in years if 1900 <= y <= 2027]
+    if not years:
+        return {"ok": False, "error": "未识别到年份"}
+    from datetime import date
+    this_year = date.today().year
+    recent = [y for y in years if y >= this_year - 5]
+    stale = [y for y in years if y < this_year - stale_years]
+    return {"ok": True, "n_refs_years": len(years),
+            "recent_5y_pct": round(len(recent) / len(years) * 100),
+            "oldest": min(years), "newest": max(years),
+            "stale_count": len(stale),
+            "verdict": (f"近 5 年占比 {len(recent)}/{len(years)}"
+                        + (f"，超龄（>{stale_years} 年）{len(stale)} 条" if stale else ""))}
+
+
+def writing_progress(outline: list, text: str) -> dict[str, Any]:
+    """写作进度：各章节字数 vs 计划，未写章节清单。"""
+    text = str(text or "")
+    if not outline:
+        return {"ok": False, "error": "outline 为空"}
+    sections = {}
+    current = "（导言）"
+    for ln in text.split("\n"):
+        if ln.strip().startswith("#"):
+            current = ln.lstrip("#").strip()
+        sections.setdefault(current, 0)
+        sections[current] += len(_tokens(ln))
+    done = [s for s in outline if any(_norm(s) in _norm(k) or _norm(k) in _norm(s)
+                                      for k in sections if sections[k] > 20)]
+    return {"ok": True, "outline_n": len(outline), "written_n": len(done),
+            "section_words": {k: v for k, v in sections.items() if v > 0},
+            "missing_sections": [s for s in outline if s not in done],
+            "total_words": sum(sections.values())}
+
+
+def citation_balance(text: str) -> dict[str, Any]:
+    """引用平衡：各段引用数分布（找引用过密/过疏的段落）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    paras = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    counts = []
+    for p in paras:
+        if p.startswith("#"):
+            continue
+        counts.append(len(re.findall(r"\[\d+", p)))
+    if not counts:
+        return {"ok": False, "error": "无可统计段落"}
+    avg = _mean(counts)
+    dense = sum(1 for c in counts if c > avg * 2 and c > 3)
+    sparse = sum(1 for c in counts if c == 0)
+    return {"ok": True, "n_paras": len(counts), "counts": counts,
+            "mean": round(avg, 2), "overcited_paras": dense, "uncited_paras": sparse,
+            "verdict": (f"均 {avg:.1f} 引/段；过密段 {dense}，无引段 {sparse}")}

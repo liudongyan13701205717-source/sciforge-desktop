@@ -12,6 +12,7 @@ skill_list/skill_read 已升入 core（sciforge/workbench/skills.py，MCP 也可
 from __future__ import annotations
 
 import json
+import math
 from collections import defaultdict
 import re
 import time
@@ -199,8 +200,11 @@ def todo_write(items: list) -> dict[str, Any]:
         if not isinstance(it, dict) or not str(it.get("content", "")).strip():
             continue
         st = str(it.get("status", "pending"))
-        clean.append({"content": str(it["content"])[:200], "status":
-                      st if st in ("pending", "in_progress", "done") else "pending"})
+        entry = {"content": str(it["content"])[:200], "status":
+                 st if st in ("pending", "in_progress", "done") else "pending"}
+        if it.get("depends"):
+            entry["depends"] = str(it["depends"])[:60]
+        clean.append(entry)
     try:
         _TODO_PATH.parent.mkdir(parents=True, exist_ok=True)
         _TODO_PATH.write_text(json.dumps(clean, ensure_ascii=False, indent=1),
@@ -419,6 +423,41 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
         "needs_approval": False,
     },
     {
+        "name": "health_check", "group": "Agent 基建",
+        "summary": "只读工具健康 ping（延迟与状态）。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
+        "name": "error_history", "group": "Agent 基建",
+        "summary": "工具失败历史查询（错误学习）。",
+        "params": [{"name": "action", "type": "str", "required": False, "default": "list",
+                    "desc": "list 或 similar（按签名查相似）。"},
+                   {"name": "signature", "type": "str", "required": False, "default": "",
+                    "desc": "签名（action=similar 时）。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "session_autosave", "group": "Agent 基建",
+        "summary": "会话快照导出到 tool-output（防丢）。",
+        "params": [{"name": "session_path", "type": "str", "required": True, "default": None,
+                    "desc": "会话 JSON 路径。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "focus_set", "group": "Agent 基建",
+        "summary": "设置会话工具白名单（空列表解除；agent 只能用子集）。",
+        "params": [{"name": "tools", "type": "list", "required": True, "default": None,
+                    "desc": "工具名列表。"}],
+        "needs_approval": False,
+    },
+    {
+        "name": "focus_get", "group": "Agent 基建",
+        "summary": "读取当前工具白名单。",
+        "params": [],
+        "needs_approval": False,
+    },
+    {
         "name": "self_check", "group": "Agent 基建",
         "summary": "Agent 自检：工具/分组/存储/任务清单摘要。",
         "params": [],
@@ -470,3 +509,153 @@ DESKTOP_TOOLS: list[dict[str, Any]] = [
         "needs_approval": False,
     },
 ]
+
+
+# ---------- T38 Agent: tool_docs / memory_notes / context_budget ----------
+
+def health_check() -> dict[str, Any]:
+    """只读工具健康 ping：抽样执行 glob/read/skill_list，报告延迟与状态。"""
+    import time as _t
+    from gui import tool_registry as _tr
+
+    probes = [("glob", {"pattern": "*.py"}), ("skill_list", {})]
+    results = []
+    for name, args in probes:
+        t0 = _t.perf_counter()
+        r = _tr.dispatch(name, args)
+        results.append({"name": name, "ok": bool(r.get("ok")),
+                        "ms": int((_t.perf_counter() - t0) * 1000)})
+    return {"ok": all(r["ok"] for r in results), "probes": results}
+
+
+def _norm_local(s):
+    return " ".join(str(s or "").lower().split())
+
+
+def error_history(action: str = "list", signature: str = "") -> dict[str, Any]:
+    """错误学习：失败工具调用记录（perf.jsonl 中 ok=false）+ 相似签名查询。"""
+    perf = _ROOT_DIR / "perf.jsonl"
+    errs = []
+    try:
+        for ln in perf.read_text(encoding="utf-8").splitlines():
+            try:
+                e = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            if e.get("ok") is False:
+                errs.append(e)
+    except OSError:
+        pass
+    if action == "similar" and signature:
+        sig = _norm_local(signature)
+        sim = [e for e in errs if sig and _norm_local(str(e.get("name", ""))) in sig
+               or sig in _norm_local(str(e.get("name", "")))]
+        return {"ok": True, "count": len(sim), "errors": sim[-10:]}
+    return {"ok": True, "count": len(errs), "errors": errs[-10:]}
+
+
+def session_autosave(session_path: str) -> dict[str, Any]:
+    """会话快照导出到 tool-output（时间戳副本，防丢）。"""
+    src = Path(str(session_path or "").strip())
+    if not src.is_file():
+        return {"ok": False, "error": f"会话文件不存在: {session_path}"}
+    out_dir = _ROOT_DIR / "tool-output"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dst = out_dir / f"session-{src.stem}-{stamp}.json"
+    try:
+        dst.write_bytes(src.read_bytes())
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "path": str(dst).replace("\\", "/")}
+
+
+def focus_set(tools: list) -> dict[str, Any]:
+    """会话工具白名单：限定 agent 可用工具子集（空列表=解除限定）。"""
+    from gui import tool_registry as _tr
+
+    names = [str(t).strip() for t in (tools or []) if str(t).strip()]
+    m = _tr.runtime_manifest()
+    known = {t["name"] for t in m["tools"]}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        return {"ok": False, "error": f"未知工具: {unknown[:5]}"}
+    path = _ROOT_DIR / "focus.json"
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "count": len(names), "tools": names}
+
+
+def focus_get() -> dict[str, Any]:
+    """读取当前白名单（空=不限定）。"""
+    path = _ROOT_DIR / "focus.json"
+    try:
+        names = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        names = []
+    return {"ok": True, "count": len(names), "tools": names,
+            "active": bool(names)}
+
+
+def tool_docs(name: str) -> dict[str, Any]:
+    """工具完整文档：manifest 条目（参数/审批/分组/摘要）。"""
+    from gui import tool_registry as _tr
+
+    name = str(name or "").strip()
+    e = _tr.tool_entry(name)
+    if e is None:
+        m = _tr.runtime_manifest()
+        hints = [t["name"] for t in m["tools"] if name and name in t["name"]][:8]
+        return {"ok": False, "error": f"未知工具: {name}" + (f"（相近：{hints}）" if hints else "")}
+    return {"ok": True, "tool": e}
+
+
+def memory_notes(action: str = "list", key: str = "", content: str = "") -> dict[str, Any]:
+    """Agent 长期记忆笔记（~/.sciforge-desktop/notes.json）：list/add/del。"""
+    path = _ROOT_DIR / "notes.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+    except (OSError, json.JSONDecodeError):
+        data = []
+    action = str(action or "list").strip().lower()
+    if action == "list":
+        return {"ok": True, "count": len(data), "notes": data}
+    if action == "add":
+        if not str(key or "").strip() or not str(content or "").strip():
+            return {"ok": False, "error": "key/content 必填"}
+        data = [n for n in data if n.get("key") != str(key).strip()]
+        data.append({"key": str(key).strip()[:60], "content": str(content)[:2000],
+                     "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    elif action == "del":
+        data = [n for n in data if n.get("key") != str(key).strip()]
+    else:
+        return {"ok": False, "error": "action 须为 list/add/del"}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "count": len(data), "notes": data}
+
+
+def context_budget(messages: list) -> dict[str, Any]:
+    """上下文预算估算：消息 token 近似（中文按字、英文按 4 字符）与阈值预警。"""
+    if not messages:
+        return {"ok": False, "error": "messages 为空"}
+    total_chars = 0
+    approx_tokens = 0
+    for m in messages:
+        t = str(m.get("text", "") if isinstance(m, dict) else m)
+        cn = sum(1 for ch in t if "\u4e00" <= ch <= "\u9fff")
+        other = len(t) - cn
+        approx_tokens += cn + math.ceil(other / 4)
+        total_chars += len(t)
+    limit = 128000
+    return {"ok": True, "messages": len(messages), "total_chars": total_chars,
+            "approx_tokens": approx_tokens, "limit": limit,
+            "pct": round(approx_tokens / limit * 100, 1),
+            "verdict": ("接近上限，建议压缩" if approx_tokens > limit * 0.8
+                        else "健康")}

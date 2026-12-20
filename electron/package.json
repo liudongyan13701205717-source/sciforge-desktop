@@ -4,7 +4,20 @@
   "description": "sciforge research workbench (Electron edition)",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 && electron-builder --mac dmg --x64"
+  },
+  "build": {
+    "appId": "com.sciforge.desktop",
+    "productName": "sciforge-desktop",
+    "directories": { "output": "release" },
+    "files": ["main.js", "preload.js", "../gui/web/**/*", "../sidecar.py", "../cli/**/*", "../sessions/**/*", "../core/**/*"],
+    "extraResources": [
+      { "from": "../.venv/Scripts/python.exe", "to": "sidecar/python.exe" }
+    ],
+    "win": { "target": ["nsis"], "icon": "icon.ico" },
+    "mac": { "target": ["dmg"], "icon": "icon.icns", "category": "public.app-category.productivity" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false }
   },
   "devDependencies": {
     "electron": "^33.0.0"

@@ -750,3 +750,10 @@ body {
 
 /* ── T38：引用网络 SVG ── */
 #lab-result svg { background: var(--accent-soft, rgba(122,162,247,0.05)); border-radius: 6px; }
+
+/* ── T44：窄窗模式（<768px，OpenCode features/narrow 复刻）── */
+body.oc-narrow .sidebar, body.oc-narrow #tool-panel { display: none !important; }
+body.oc-narrow .main, body.oc-narrow #chat-panel { width: 100% !important; }
+body.oc-narrow #composer { font-size: 14px !important; }
+body.oc-narrow .chat-line { padding-left: 4px !important; padding-right: 4px !important; }
+body.oc-narrow #oc-dock { width: 100% !important; }

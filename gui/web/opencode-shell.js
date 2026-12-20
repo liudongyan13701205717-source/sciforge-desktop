@@ -292,5 +292,13 @@
     if (OC.cfg.fontSize) document.body.style.fontSize = OC.cfg.fontSize + 'px';
     OC.applyPanel();
     OC.startTicker();
+    // T44：窄窗模式（<768px，OpenCode features/narrow 复刻）
+    function applyNarrow() {
+      var narrow = window.innerWidth < 768;
+      document.body.classList.toggle('oc-narrow', narrow);
+      if (narrow && OC.panels.open) { OC.panels.open = false; OC.applyPanel(); }
+    }
+    applyNarrow();
+    window.addEventListener('resize', applyNarrow);
   });
 })();

@@ -3436,6 +3436,8 @@
         // T43：POST /chat → 后台 LLM 循环 → 轮询 /events 增量事件
         request('/chat', { message: t }, function () { /* 已受理 */ });
         startEventPolling();
+        // T44：会话持久化——POST /sessions 落盘（当前会话消息）
+        saveSessionViaSidecar();
       },
       runTool: function (name, argsJson) {
         // 经 sciforgeAPI.get 的 POST 重载（main.js ipc 'sciforge-post'）
@@ -3517,6 +3519,32 @@
     try {
       if (kind === 'user') addUser(text);
     } catch (e9) { /* ignore */ }
+  }
+
+  /* T44：会话持久化——当前会话消息经 POST /sessions 落盘 */
+  var _sidecarSessionId = null;
+  function saveSessionViaSidecar() {
+    try {
+      var msgs = [];
+      var chat = document.getElementById('chat');
+      if (!chat) return;
+      [...chat.querySelectorAll('.chat-line')].forEach(function (ln) {
+        if (ln.classList.contains('user')) {
+          msgs.push({ t: 'user', text: ln.textContent.slice(0, 2000) });
+        } else if (ln.classList.contains('assistant')) {
+          msgs.push({ t: 'assistant', text: ln.textContent.slice(0, 2000) });
+        }
+      });
+      var body = {
+        session_id: _sidecarSessionId || '',
+        name: 'Electron 会话 ' + new Date().toISOString().slice(0, 16),
+        messages: msgs,
+      };
+      request('/sessions', body, function (r) {
+        var d = null; try { d = r ? JSON.parse(r) : null; } catch (e10) { /* ignore */ }
+        if (d && d.session_id) _sidecarSessionId = d.session_id;
+      });
+    } catch (e11) { /* ignore */ }
   }
 
   function tryWebChannel() {

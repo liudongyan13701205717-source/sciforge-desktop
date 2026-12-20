@@ -55,6 +55,12 @@ SAFE_CALLS = {
     "citation_density": {"text": "有（Smith, 2024）引用。"},
     "corpus_stats": {"cards": [{"title": "A", "year": "2024", "venue": "N", "authors": "Li", "type": "article"}]},
     "pdf_sections": {"pdf_path": "Z:/nope.pdf"},
+    "paper_notes": {"action": "list"},
+    "todo_from_text": {"text": "需要补基线实验。下一步做消融。"},
+    "gap_to_search": {"gaps": ["缺少大规模实验"]},
+    "deadlines_from_text": {"text": "NeurIPS 截稿 2027-05-20"},
+    "experiment_matrix": {"base": {}, "grid": {"layers": [4]}},
+    "review_score_summary": {"scores": [{"scores": {"n": 7}}]},
     "write": {"path": str(_TMP_DIR / "verify_write.txt"), "content": "第一行\n第二行"},
     "read": {"path": str(_TMP_DIR / "verify_write.txt")},
     "edit": {"path": str(_TMP_DIR / "verify_write.txt"), "old_string": "第二行", "new_string": "第 2 行"},
@@ -99,7 +105,7 @@ async def main() -> int:
             await session.initialize()
             tools = await session.list_tools()
             names = {t.name for t in tools.tools}
-            print(f"发现工具: {len(names)} / 148")
+            print(f"发现工具: {len(names)} / 176")
             ok, bad = 0, []
             for name, args in SAFE_CALLS.items():
                 if name not in names:

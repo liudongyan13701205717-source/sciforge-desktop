@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+import time
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -962,3 +963,135 @@ def polish_suggest(text: str) -> dict[str, Any]:
             out.append({"sentence": s[:120], "type": "vague",
                         "suggest": "换为可量化的表述"})
     return {"ok": True, "n_suggestions": len(out), "suggestions": out[:20]}
+
+
+# ---------- T41 核心 1-6: 笔记/任务提取/缺口检索/截稿提取/参数网格/评分汇总 ----------
+
+_NOTES_PATH = None  # 由 _notes_file() 提供
+
+
+def _notes_file():
+    from sciforge.workbench.lab import _DATA_DIR
+    return _DATA_DIR / "paper-notes.json"
+
+
+def paper_notes(action: str = "list", paper: str = "", note: str = "") -> dict[str, Any]:
+    """阅读笔记（按论文键存储）：list/add/del。"""
+    import json as _json
+    f = _notes_file()
+    try:
+        data = _json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    except (OSError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    action = str(action or "list").strip().lower()
+    if action == "list":
+        items = data if not paper else {k: v for k, v in data.items() if paper in k}
+        return {"ok": True, "count": len(items), "notes": items}
+    paper_key = str(paper or "").strip()
+    if not paper_key:
+        return {"ok": False, "error": "paper 必填（add/del）"}
+    if action == "add":
+        if not note.strip():
+            return {"ok": False, "error": "note 必填"}
+        data.setdefault(paper_key, []).append(
+            {"text": str(note)[:1000], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    elif action == "del":
+        data.pop(paper_key, None)
+    else:
+        return {"ok": False, "error": "action 须为 list/add/del"}
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(_json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+    return {"ok": True, "count": len(data.get(paper_key, []))}
+
+
+def todo_from_text(text: str) -> dict[str, Any]:
+    """从文本提取任务清单（行动项标记：TODO/待/需要/下一步/计划）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    todos = []
+    for i, s in enumerate(re.split(r"[\n。;；]+", text)):
+        s = s.strip()
+        if not s:
+            continue
+        if re.search(r"\bTODO\b|待办|需要|下一步|计划|应该|建议|后续", s, re.I) and len(s) >= 6:
+            todos.append({"index": len(todos) + 1, "task": s[:150],
+                          "source_line": i + 1})
+    return {"ok": True, "count": len(todos), "todos": todos[:30]}
+
+
+def gap_to_search(gaps: list) -> dict[str, Any]:
+    """缺口 → 检索查询生成（每个缺口产出 2 条检索式：英文+中文）。"""
+    if not gaps:
+        return {"ok": False, "error": "gaps 为空"}
+    queries = []
+    for g in gaps[:10]:
+        g_text = str(g.get("gap", "") if isinstance(g, dict) else g).strip()
+        if not g_text:
+            continue
+        kws = [w for w in re.findall(r"[a-zA-Z]{3,}|[\u4e00-\u9fff]{2,6}", g_text)][:4]
+        en = " ".join(k for k in kws if k.isascii()) or "survey"
+        zh = "".join(k for k in kws if not k.isascii()) or "综述"
+        queries.append({"gap": g_text[:120], "queries": [
+            f"{en} survey 2024..2026", f"{zh} 综述 最新"]})
+    return {"ok": True, "count": len(queries), "queries": queries}
+
+
+def deadlines_from_text(text: str) -> dict[str, Any]:
+    """从文本提取截稿日（YYYY-MM-DD / Month DD, YYYY 附近带 venue 词）。"""
+    text = str(text or "")
+    if not text.strip():
+        return {"ok": False, "error": "文本为空"}
+    out = []
+    for m in re.finditer(r"(\d{4})-(\d{2})-(\d{2})", text):
+        ctx = text[max(0, m.start() - 80):m.start()]
+        venue_m = re.findall(r"[A-Z][A-Za-z0-9 \-]{2,30}", ctx)
+        out.append({"deadline": m.group(0),
+                    "venue": venue_m[-1].strip() if venue_m else "（未识别）"})
+    return {"ok": True, "count": len(out), "deadlines": out[:15]}
+
+
+def experiment_matrix(base: dict, grid: dict) -> dict[str, Any]:
+    """实验参数网格：base 参数 × grid 各维取值 → 实验清单（笛卡尔积）。"""
+    import itertools
+    if not grid:
+        return {"ok": False, "error": "grid 为空（{参数: [取值...]}）"}
+    keys = list(grid.keys())
+    combos = list(itertools.product(*[grid[k] if isinstance(grid[k], list) else [grid[k]]
+                                      for k in keys]))
+    if len(combos) > 200:
+        return {"ok": False, "error": f"组合数 {len(combos)} 超过 200，请缩小网格"}
+    exps = []
+    for combo in combos:
+        params = dict(base or {})
+        params.update(dict(zip(keys, combo)))
+        exps.append({"params": params,
+                     "label": " | ".join(f"{k}={v}" for k, v in zip(keys, combo))})
+    return {"ok": True, "count": len(exps), "experiments": exps}
+
+
+def review_score_summary(scores: list) -> dict[str, Any]:
+    """多审稿人评分汇总：各维度均值/区间/共识判定。"""
+    if not scores:
+        return {"ok": False, "error": "scores 为空"}
+    dims = defaultdict(list)
+    for s in scores:
+        for k, v in (s.get("scores") or {}).items():
+            try:
+                dims[k].append(float(v))
+            except (TypeError, ValueError):
+                pass
+    summary = {}
+    for k, vals in dims.items():
+        summary[k] = {"mean": round(_mean(vals), 2), "min": min(vals), "max": max(vals),
+                      "n": len(vals)}
+    overall = _mean([v for vals in dims.values() for v in vals]) if dims else 0
+    consensus = ("一致偏正" if overall >= 6 else
+                 "一致偏负" if overall <= 4 else "分歧/中性")
+    return {"ok": True, "n_reviewers": len(scores), "summary": summary,
+            "overall_mean": round(overall, 2), "consensus": consensus}

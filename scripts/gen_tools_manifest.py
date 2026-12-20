@@ -82,6 +82,8 @@ GROUPS = [
                       "figure_inventory", "acronym_check", "self_citation_rate",
                       "paraphrase_check", "structure_suggest", "pdf_table_extract",
                       "venue_stats", "topic_outline", "polish_suggest")),
+    ("阅读与跟踪", ("paper_notes", "todo_from_text", "gap_to_search",
+                  "deadlines_from_text", "experiment_matrix", "review_score_summary")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

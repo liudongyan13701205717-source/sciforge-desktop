@@ -1,8 +1,8 @@
-"""工具实现（170 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（176 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ fc785e29cdaeeb5eec6e6dc42462d7aac7837318
-生成日期：2026-12-20T09:32:32Z
+源：sciforge/sciforge/server.py @ 5f5a11553f22c2713f0e8f3381186b330cb22213
+生成日期：2026-12-20T11:08:27Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -2526,6 +2526,93 @@ def polish_suggest(text: str) -> dict:
     from core.workbench import analysis as _impl
 
     return _impl.polish_suggest(text)
+
+
+def paper_notes(action: str = "list", paper: str = "", note: str = "") -> dict:
+    """阅读笔记（按论文键存储）：list/add/del。
+
+    Args:
+        action: list / add / del。
+        paper: 论文键（arXiv ID 或标题）。
+        note: 笔记内容（add 时必填）。
+
+    Returns:
+        dict：{ok, notes: {论文: [{text, at}]}}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.paper_notes(action, paper=paper, note=note)
+
+
+def todo_from_text(text: str) -> dict:
+    """从文本提取任务清单（TODO/待办/下一步/建议 行动项）。
+
+    Args:
+        text: 原文。
+
+    Returns:
+        dict：{ok, todos: [{index, task, source_line}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.todo_from_text(text)
+
+
+def gap_to_search(gaps: list) -> dict:
+    """缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。
+
+    Args:
+        gaps: 缺口列表（字符串或 {gap}）。
+
+    Returns:
+        dict：{ok, queries: [{gap, queries: [2 条]}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.gap_to_search(gaps)
+
+
+def deadlines_from_text(text: str) -> dict:
+    """从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。
+
+    Args:
+        text: 原文（CFP/邮件/日程）。
+
+    Returns:
+        dict：{ok, deadlines: [{deadline, venue}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.deadlines_from_text(text)
+
+
+def experiment_matrix(base: dict, grid: dict) -> dict:
+    """实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。
+
+    Args:
+        base: 基础参数。
+        grid: {参数: [取值...]}。
+
+    Returns:
+        dict：{ok, count, experiments: [{params, label}]}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.experiment_matrix(base, grid)
+
+
+def review_score_summary(scores: list) -> dict:
+    """多审稿人评分汇总：各维度均值/区间/共识判定。
+
+    Args:
+        scores: [{scores: {维度: 分}}]。
+
+    Returns:
+        dict：{ok, summary: {维度: {mean, min, max}}, overall_mean, consensus}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.review_score_summary(scores)
 
 
 def research_templates() -> dict:

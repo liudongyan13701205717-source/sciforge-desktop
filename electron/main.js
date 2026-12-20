@@ -78,3 +78,19 @@ app.on('window-all-closed', () => {
 // IPC：渲染进程 → sidecar HTTP 转发（绕开 CORS，统一入口）
 ipcMain.handle('sciforge-get', (_e, apiPath) =>
   new Promise(resolve => get(apiPath, d => resolve(d))));
+
+ipcMain.handle('sciforge-post', (_e, apiPath, body) =>
+  new Promise(resolve => {
+    const data = JSON.stringify(body || {});
+    const req = http.request(`${sidecarUrl()}${apiPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) },
+    }, res => {
+      let d = '';
+      res.on('data', c => (d += c));
+      res.on('end', () => resolve(d));
+    });
+    req.on('error', () => resolve(null));
+    req.write(data);
+    req.end();
+  }));

@@ -3422,7 +3422,81 @@
   }
 
   function connectBridge() {
-    if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) return;
+    tryWebChannel();
+  }
+
+  /* T41：Electron sidecar 桥——HTTP 拉数据 + 事件轮询，映射到与 QWebChannel 相同的 handlers */
+  function bootViaSidecar() {
+    function request(path, body, cb) {
+      (body === undefined ? window.sciforgeAPI.get(path) : window.sciforgeAPI.post(path, body)).then(cb);
+    }
+    state.backend = {
+      sendMessage: function (t) {
+        addChatLineSafely('user', t);
+        // sidecar 无 LLM 循环——回复占位 + 建议使用桌面 LLM 设置
+        setTimeout(function () {
+          onEvent({ kind: 'assistant_text', text:
+            '（sidecar 模式）已记录指令。LLM 对话需在 PySide6 桌面版配置；工具可用 /tools 或命令面板直接调用。' });
+        }, 100);
+      },
+      runTool: function (name, argsJson) {
+        // 经 sciforgeAPI.get 的 POST 重载（main.js ipc 'sciforge-post'）
+        var args = {};
+        try { args = JSON.parse(argsJson || '{}'); } catch (e2) { /* ignore */ }
+        request('/dispatch', { name: name, args: args }, function (r) {
+          var d = null;
+          try { d = JSON.parse(r); } catch (e3) { /* ignore */ }
+          onEvent({ kind: 'tool_card', id: 'sc-' + name + '-' + Date.now(), name: name,
+                    args: args, ok: !!(d && d.ok), ms: 0,
+                    result: d && d.result, error: d && d.error });
+        });
+      },
+      loadSession: function (id) {
+        request('/session/' + id, undefined, function (r) {
+          var d = null; try { d = JSON.parse(r); } catch (e4) { /* ignore */ }
+          if (d) onSessionLoaded(JSON.stringify(d));
+        });
+      },
+      openProject: function (id) {
+        request('/project/' + id, undefined, function (r) {
+          var d = null; try { d = JSON.parse(r); } catch (e5) { /* ignore */ }
+          if (d) onProjectLoaded(JSON.stringify(d));
+        });
+      },
+      newSession: function () {}, newProject: function () {}, openPaperPanel: function () {},
+      approve: function () {}, answerQuestion: function () {}, interrupt: function () {},
+      exportSession: function () { return 'ERR'; }, exportProject: function () { return 'ERR'; },
+      searchAll: function (q) {
+        request('/dispatch', { name: 'archive_search', args: { query: q } }, function (r) {
+          var d = null; try { d = JSON.parse(r); } catch (e6) { /* ignore */ }
+          onSearchResults(JSON.stringify((d && d.result && d.result.hits) || []));
+        });
+      },
+      saveSettings: function () {}, getSettings: function () { return '{}'; },
+      bindCurrentSession: function () {}, updateProject: function () {},
+    };
+    request('/manifest', undefined, function (r) {
+      var d = null; try { d = JSON.parse(r); } catch (e7) { /* ignore */ }
+      if (d) onManifest(JSON.stringify(d));
+    });
+    request('/sessions', undefined, function (r) {
+      var d = null; try { d = JSON.parse(r); } catch (e8) { /* ignore */ }
+      if (d) onSessions(JSON.stringify(d.sessions || []));
+    });
+  }
+
+  function addChatLineSafely(kind, text) {
+    try {
+      if (kind === 'user') addUser(text);
+    } catch (e9) { /* ignore */ }
+  }
+
+  function tryWebChannel() {
+    if (typeof QWebChannel === 'undefined' || !window.qt || !qt.webChannelTransport) {
+      // T41：Electron sidecar 桥——QWebChannel 缺失但 sciforgeAPI 存在时走真数据
+      if (window.sciforgeAPI) return bootViaSidecar();
+      return;
+    }
     try {
       new QWebChannel(qt.webChannelTransport, function (channel) {
         var backend = channel.objects.backend;
@@ -3439,6 +3513,7 @@
         backend.bootstrap();
       });
     } catch (e) {
+      if (window.sciforgeAPI) bootViaSidecar();  // T41：Electron sidecar 桥
       addError('QWebChannel 连接失败：' + (e && e.message ? e.message : String(e)));
     }
   }

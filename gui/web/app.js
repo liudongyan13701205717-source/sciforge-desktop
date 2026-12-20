@@ -3536,13 +3536,14 @@
         }
       });
       var body = {
-        session_id: _sidecarSessionId || '',
+        session_id: _sidecarSessionId || (OC.sid || ''),
         name: 'Electron 会话 ' + new Date().toISOString().slice(0, 16),
         messages: msgs,
       };
-      request('/sessions', body, function (r) {
-        var d = null; try { d = r ? JSON.parse(r) : null; } catch (e10) { /* ignore */ }
-        if (d && d.session_id) _sidecarSessionId = d.session_id;
+      window.sciforgeAPI.post('/sessions', body).then(function (r) {
+        var d = r;
+        if (typeof r === 'string') { try { d = JSON.parse(r); } catch (e10) { /* ignore */ } }
+        if (d && d.session_id) { _sidecarSessionId = d.session_id; OC.sid = d.session_id; }
       });
     } catch (e11) { /* ignore */ }
   }

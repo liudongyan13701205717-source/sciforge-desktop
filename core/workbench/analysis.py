@@ -1863,7 +1863,6 @@ def bayes_factor_t(t_stat: float, n1: int, n2: int, prior_scale: float = 0.707) 
         return {"ok": False, "error": "每组 n≥2"}
     df = n1 + n2 - 2
     N = n1 * n2 / (n1 + n2)
-    r2 = float(prior_scale) ** 2
     # 中心 t 密度（H0 下）
     def t_pdf(t, v):
         return math.gamma((v + 1) / 2) / (math.sqrt(v * math.pi) * math.gamma(v / 2)) * (1 + t ** 2 / v) ** (-(v + 1) / 2)
@@ -2126,7 +2125,7 @@ def survival_km(times: list, events: list, groups: list = None) -> dict[str, Any
     curves = {g: km_curve([x[0] for x in v], [x[1] for x in v]) for g, v in split.items()}
     # log-rank：合并时间点，计算 (O-E)²/V
     all_times = sorted(set(times))
-    O = {g: 0 for g in g_names}
+    obs_cnt = {g: 0 for g in g_names}
     E = {g: 0.0 for g in g_names}
     V = 0.0
     for t in all_times:
@@ -2137,10 +2136,10 @@ def survival_km(times: list, events: list, groups: list = None) -> dict[str, Any
         if d == 0 or n == 0:
             continue
         for g in g_names:
-            O[g] += d_g[g]
+            obs_cnt[g] += d_g[g]
             E[g] += d * n_g[g] / n
         V += d * (n - d) * (n_g[g_names[0]] * n_g[g_names[1]]) / (n ** 2 * (n - 1)) if n > 1 else 0
-    chi2 = sum((O[g] - E[g]) ** 2 for g in g_names) / V if V > 0 else 0
+    chi2 = sum((obs_cnt[g] - E[g]) ** 2 for g in g_names) / V if V > 0 else 0
     p = 1 - _chi2_cdf(chi2, 1)
     return {"ok": True, "groups": {g: {"n": len(split[g]), "events": sum(e for _, e in split[g]),
                                         "curve": curves[g],
@@ -2477,8 +2476,6 @@ def environment_lock_summary(packages: dict) -> dict[str, Any]:
     """环境锁定摘要：包版本 → 可复现风险（未锁版本/过旧/过新）+ 生成 requirements。"""
     if not isinstance(packages, dict) or not packages:
         return {"ok": False, "error": "packages {名: 版本或'any'}"}
-    import datetime as _dt
-    this_year = _dt.date.today().year
     risks = []
     lines = []
     for name, ver in sorted(packages.items()):
@@ -2902,7 +2899,8 @@ def stationarity_check(data: list) -> dict[str, Any]:
         return {"ok": False, "error": "回归奇异（序列可能恒定）"}
     n = len(dy)
     # t 统计量（粗略 se，仅用于方向性判断）
-    s1 = sum(lag); s11 = sum(a * a for a in lag)
+    s1 = sum(lag)
+    s11 = sum(a * a for a in lag)
     se = math.sqrt(s2 / (s11 - s1 * s1 / n)) if s2 > 0 else 1e-9
     t_stat = b1 / se if se else 0.0
     # ADF 5%/10% 临界值（MacKinnon 近似，与样本量无关的粗值）
@@ -2975,7 +2973,6 @@ def forecast_accuracy(actual: list, forecast: list) -> dict[str, Any]:
     rmse = math.sqrt(sum(e * e for e in errs) / n)
     nz = [(a[i], f[i]) for i in range(n) if abs(a[i]) > 1e-12]
     mape = sum(abs((x - y) / x) for x, y in nz) / len(nz) * 100 if nz else None
-    denom = sum(abs(a[i]) + abs(f[i]) for i in range(n)) or 1.0
     smape = sum(abs(errs[i]) * 2 / (abs(a[i]) + abs(f[i]) + 1e-12) for i in range(n)) / n * 100
     # 方向命中（相邻变化方向）
     dirs = [(a[i] > a[i - 1]) == (f[i] > f[i - 1]) for i in range(1, n) if a[i] != a[i - 1]]
@@ -3374,7 +3371,6 @@ def cox_ph_fit(data: list, max_iter: int = 50) -> dict[str, Any]:
                     "hr_ci95": [round(math.exp(beta[j] - 1.96 * se), 4) if se == se else None,
                                 round(math.exp(beta[j] + 1.96 * se), 4) if se == se else None]})
     nevents = sum(events)
-    ll = None
     return {"ok": True, "n": len(rows), "n_events": nevents, "iterations": it + 1,
             "coefficients": out,
             "note": "系数为标准化尺度（HR 对应 1 个 SD 变化）；C-index 用 concordance_index 工具评估"}

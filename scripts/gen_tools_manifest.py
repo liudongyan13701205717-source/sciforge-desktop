@@ -92,6 +92,12 @@ GROUPS = [
     ("文献计量", ("bibliometric_overview", "keyword_trends", "coauthor_metrics")),
     ("科研人员工具", ("thesis_defense_qa", "research_journal_prompt", "lab_meeting_agenda")),
     ("实验设计", ("factorial_design", "randomization_check")),
+    ("元分析", ("meta_analysis_pooled", "funnel_plot_data", "heterogeneity_subgroup", "forest_plot_rows")),
+    ("贝叶斯统计", ("bayes_factor_t", "credible_interval_estimate", "bayesian_update_beta")),
+    ("回归与生存", ("ols_regression", "logistic_regression", "survival_km")),
+    ("ML 实验评估", ("classification_report", "cross_validation_scores", "learning_curve_data", "ablation_summary")),
+    ("稳健性分析", ("bootstrap_ci", "permutation_test", "sensitivity_analysis")),
+    ("数据清洗", ("outlier_detect", "missing_data_plan", "data_normalization")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

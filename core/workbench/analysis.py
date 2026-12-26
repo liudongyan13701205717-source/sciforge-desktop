@@ -1710,3 +1710,731 @@ def randomization_check(assignment: dict, baseline: dict = None) -> dict[str, An
             "baseline": out,
             "verdict": "基线均衡（所有 SMD<0.1）" if not imbalance
             else f"{len(imbalance)} 个变量不均衡：{imbalance}（SMD≥0.1，考虑分层/协变量调整）"}
+
+
+# ---------- T48 核心轮：元分析 / 贝叶斯 / 回归 / ML 实验评估 / 稳健性 / 数据清洗 ----------
+
+# ===== A. 元分析（4）=====
+
+def meta_analysis_pooled(effects: list, variances: list, method: str = "random") -> dict[str, Any]:
+    """汇总效应量（固定/随机效应）：逆方差加权 + DerSimonian-Laird τ² + Q/I² 异质性。"""
+    effects = [float(e) for e in (effects or [])]
+    variances = [float(v) for v in (variances or [])]
+    if len(effects) < 2 or len(effects) != len(variances):
+        return {"ok": False, "error": "需 ≥2 个研究且 effects/variances 等长"}
+    if any(v <= 0 for v in variances):
+        return {"ok": False, "error": "variances 须 >0"}
+    k = len(effects)
+    w_fixed = [1 / v for v in variances]
+    pooled_fixed = sum(w * e for w, e in zip(w_fixed, effects)) / sum(w_fixed)
+    se_fixed = math.sqrt(1 / sum(w_fixed))
+    # Q 统计量与 I²
+    Q = sum(w * (e - pooled_fixed) ** 2 for w, e in zip(w_fixed, effects))
+    df = k - 1
+    I2 = max(0.0, (Q - df) / Q) if Q > 0 else 0.0
+    C = sum(w_fixed) - sum(w ** 2 for w in w_fixed) / sum(w_fixed)
+    tau2 = max(0.0, (Q - df) / C) if C > 0 else 0.0
+    method = str(method or "random").lower()
+    if method == "fixed":
+        pooled, se = pooled_fixed, se_fixed
+        label = "固定效应（逆方差）"
+    else:
+        w_rand = [1 / (v + tau2) for v in variances]
+        pooled = sum(w * e for w, e in zip(w_rand, effects)) / sum(w_rand)
+        se = math.sqrt(1 / sum(w_rand))
+        label = "随机效应（DerSimonian-Laird）"
+    z = 1.96
+    ci = [round(pooled - z * se, 4), round(pooled + z * se, 4)]
+    z_stat = pooled / se if se else 0
+    p_approx = 2 * (1 - _norm_cdf(abs(z_stat)))
+    return {"ok": True, "method": label, "k": k,
+            "pooled_effect": round(pooled, 4), "se": round(se, 4), "ci95": ci,
+            "z": round(z_stat, 3), "p_approx": round(p_approx, 5),
+            "significant": p_approx < 0.05,
+            "heterogeneity": {"Q": round(Q, 3), "df": df, "I_squared": round(I2 * 100, 1),
+                              "tau_squared": round(tau2, 4),
+                              "interpretation": "低（I²<25%）" if I2 < 0.25 else
+                              "中（25–50%）" if I2 < 0.5 else "高（I²>50%）"},
+            "note": "p 为正态近似；I²>50% 时应解释异质性来源而非只报汇总值"}
+
+
+def funnel_plot_data(effects: list, ses: list) -> dict[str, Any]:
+    """漏斗图数据 + Egger 回势检验（发表偏倚）。"""
+    effects = [float(e) for e in (effects or [])]
+    ses = [float(s) for s in (ses or [])]
+    if len(effects) < 3 or len(effects) != len(ses):
+        return {"ok": False, "error": "需 ≥3 个研究且 effects/ses 等长"}
+    if any(s <= 0 for s in ses):
+        return {"ok": False, "error": "ses 须 >0"}
+    # Egger: standard normal deviate (effect/se) 对 precision (1/se) 回归，截距≠0 表示偏倚
+    snd = [e / s for e, s in zip(effects, ses)]
+    prec = [1 / s for s in ses]
+    n = len(snd)
+    mx, my = _mean(prec), _mean(snd)
+    num = sum((x - mx) * (y - my) for x, y in zip(prec, snd))
+    den = sum((x - mx) ** 2 for x in prec)
+    slope = num / den if den else 0
+    intercept = my - slope * mx
+    # 残差标准误
+    resid = [y - (intercept + slope * x) for x, y in zip(prec, snd)]
+    se_reg = math.sqrt(sum(r ** 2 for r in resid) / (n - 2)) if n > 2 else 0
+    se_slope = se_reg / math.sqrt(den) if den else 0
+    t_slope = slope / se_slope if se_slope else 0
+    points = [{"effect": round(e, 4), "se": round(s, 4), "precision": round(1 / s, 3)}
+              for e, s in zip(effects, ses)]
+    return {"ok": True, "n": n, "points": points,
+            "egger": {"intercept": round(intercept, 4), "slope": round(slope, 4),
+                      "t": round(t_slope, 3),
+                          "bias_indicated": abs(t_slope) > 1.96,
+                          "note": "t>1.96 提示发表偏倚；需 ≥10 个研究才有意义"},
+            "pooled": round(sum(e / s ** 2 for e, s in zip(effects, ses)) /
+                            sum(1 / s ** 2 for s in ses), 4),
+            "asymmetry": "对称" if abs(t_slope) <= 1.96 else "不对称（可能有小研究效应/发表偏倚）"}
+
+
+def heterogeneity_subgroup(effects: list, variances: list, subgroups: list) -> dict[str, Any]:
+    """亚组分析：按亚组分别汇总 + 组间 Q 检验。"""
+    effects = [float(e) for e in (effects or [])]
+    variances = [float(v) for v in (variances or [])]
+    if not (len(effects) == len(variances) == len(subgroups)) or len(effects) < 4:
+        return {"ok": False, "error": "三列表等长且 ≥4 个研究"}
+    groups = defaultdict(list)
+    for e, v, g in zip(effects, variances, subgroups):
+        groups[str(g)].append((e, v))
+    if len(groups) < 2:
+        return {"ok": False, "error": "需 ≥2 个亚组"}
+    out = {}
+    within_Q = 0
+    for g, items in groups.items():
+        if len(items) < 2:
+            out[g] = {"k": 1, "pooled": round(items[0][0], 4), "note": "单个研究"}
+            continue
+        r = meta_analysis_pooled([i[0] for i in items], [i[1] for i in items])
+        out[g] = {"k": len(items), "pooled": r["pooled_effect"], "ci95": r["ci95"],
+                  "I_squared": r["heterogeneity"]["I_squared"]}
+        within_Q += r["heterogeneity"]["Q"]
+    overall = meta_analysis_pooled(effects, variances)
+    total_Q = overall["heterogeneity"]["Q"]
+    between_Q = max(0, total_Q - within_Q)
+    df_b = len(groups) - 1
+    p_between = 1 - _chi2_cdf(between_Q, df_b)
+    return {"ok": True, "subgroups": out,
+            "overall_pooled": overall["pooled_effect"],
+            "between_group": {"Q_between": round(between_Q, 3), "df": df_b,
+                              "p_approx": round(p_between, 4),
+                              "significant": p_between < 0.05,
+                              "note": "显著 → 亚组间效应不同，应分别解释"}}
+
+
+def forest_plot_rows(effects: list, cis: list, labels: list = None) -> dict[str, Any]:
+    """森林图行数据：各研究效应+CI + 汇总行（供 chart_spec / 表格渲染）。"""
+    effects = [float(e) for e in (effects or [])]
+    if not cis or len(cis) != len(effects):
+        return {"ok": False, "error": "cis 需与 effects 等长（[[lo, hi], …]）"}
+    labels = labels or [f"Study {i + 1}" for i in range(len(effects))]
+    rows = []
+    for lab, e, (lo, hi) in zip(labels, effects, cis):
+        rows.append({"label": lab, "effect": round(e, 4),
+                     "ci_lo": round(float(lo), 4), "ci_hi": round(float(hi), 4),
+                     "significant": not (float(lo) <= 0 <= float(hi))})
+    lo_min = min(r["ci_lo"] for r in rows)
+    hi_max = max(r["ci_hi"] for r in rows)
+    return {"ok": True, "rows": rows, "x_range": [lo_min, hi_max],
+            "x_axis_label": "效应量（95% CI）",
+            "vega_lite": {"mark": "point", "encoding": {"y": {"field": "label", "type": "nominal"},
+                                                        "x": {"field": "effect", "type": "quantitative"},
+                                                        "xError": {"field": "ci", "type": "quantitative"}}}}
+
+
+# ===== B. 贝叶斯（3）=====
+
+def bayes_factor_t(t_stat: float, n1: int, n2: int, prior_scale: float = 0.707) -> dict[str, Any]:
+    """独立样本 t 检验的 JZS 贝叶斯因子 BF₁₀（Cauchy 先验，数值积分）。
+
+    BF₁₀ = ∫₀^∞ (1 + t²/(ν·(1+N/g²)))^(-(ν+1)/2) · f(g) dg / f(t | H₀)
+    其中 f(g) = Cauchy(0, r) 缩放到 √g 尺度；f(t|H₀) 是中心 t 密度。用 Gauss-Legendre 对
+    g ∈ (0, ∞) 做变量替换 u = 1/(1+g) 后积分，保证收敛。
+    """
+    try:
+        t_stat, n1, n2 = float(t_stat), int(n1), int(n2)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if n1 < 2 or n2 < 2:
+        return {"ok": False, "error": "每组 n≥2"}
+    df = n1 + n2 - 2
+    N = n1 * n2 / (n1 + n2)
+    r2 = float(prior_scale) ** 2
+    # 中心 t 密度（H0 下）
+    def t_pdf(t, v):
+        return math.gamma((v + 1) / 2) / (math.sqrt(v * math.pi) * math.gamma(v / 2)) * (1 + t ** 2 / v) ** (-(v + 1) / 2)
+    f0 = t_pdf(t_stat, df)
+    if f0 <= 0:
+        return {"ok": False, "error": "t 值过大导致数值下溢"}
+    # 被积函数（对 g，Gauss-Legendre 200 点，g ∈ [1e-4, 1e4] 对数变量）
+    nodes, weights = _gauss_legendre_200()
+    ln_lo, ln_hi = math.log(1e-4), math.log(1e4)
+    num = 0.0
+    for x, w in zip(nodes, weights):
+        ln_g = 0.5 * (ln_hi - ln_lo) * x + 0.5 * (ln_hi + ln_lo)
+        g = math.exp(ln_g)
+        inner = 1 + t_stat ** 2 / (df * (1 + N / g ** 2))
+        lik = inner ** (-(df + 1) / 2)
+        # Cauchy 先验在 g 尺度：p(g) = 2g · r / (r² + g²)²  …（g = 效应标准化的尺度，取 r 为 Cauchy scale）
+        # 这里直接对 g 的 Cauchy 做 ∫ p(g)·lik(g) dg，p(g)=1/(π r (1+(g/r)²))
+        prior = 1 / (math.pi * float(prior_scale) * (1 + (g / float(prior_scale)) ** 2))
+        num += w * lik * prior * g  # ×g 来自 dg = g·d(ln g)
+    num *= 0.5 * (ln_hi - ln_lo)
+    bf10 = num / f0
+    bf10 = max(1e-9, min(1e12, bf10))
+    if bf10 >= 1:
+        verdict, mag = "支持 H₁（有效应）", bf10
+        strength = ("anecdotal" if mag < 3 else "moderate" if mag < 10 else
+                    "strong" if mag < 30 else "very strong" if mag < 100 else "extreme")
+    else:
+        verdict, mag = "支持 H₀（无效应）", 1 / bf10
+        strength = ("anecdotal" if mag < 3 else "moderate" if mag < 10 else
+                    "strong" if mag < 30 else "very strong")
+    return {"ok": True, "t": t_stat, "df": df, "BF10": round(bf10, 4), "BF01": round(1 / bf10, 4),
+            "verdict": verdict, "strength": strength, "prior_scale": prior_scale,
+            "note": "JZS Bayes factor；BF₁₀ 1–3 弱，3–10 中等，10–30 强，>30 很强"}
+
+
+def _gauss_legendre_200():
+    """200 点 Gauss-Legendre（[-1,1]），用 Newton 迭代生成。"""
+    n = 200
+    nodes, weights = [], []
+    for i in range(1, n + 1):
+        x = math.cos(math.pi * (i - 0.25) / (n + 0.5))
+        for _ in range(100):
+            p0, p1 = 1.0, x
+            for k in range(2, n + 1):
+                p0, p1 = p1, ((2 * k - 1) * x * p1 - (k - 1) * p0) / k
+            dp = n * (x * p1 - p0) / (x * x - 1)
+            dx = p1 / dp
+            x -= dx
+            if abs(dx) < 1e-12:
+                break
+        nodes.append(x)
+        weights.append(2 / ((1 - x * x) * dp * dp))
+    return nodes, weights
+
+
+def _gauss_legendre_20():
+    """20 点 Gauss-Legendre 节点与权重（[-1, 1]）。"""
+    return ([_x for _x in [-0.9931285992, -0.9639719273, -0.9122344283, -0.8391169718, -0.7463319065,
+                           -0.6360536807, -0.5108670020, -0.3737060887, -0.2277858511, -0.0765265211,
+                           0.0765265211, 0.2277858511, 0.3737060887, 0.5108670020, 0.6360536807,
+                           0.7463319065, 0.8391169718, 0.9122344283, 0.9639719273, 0.9931285992]],
+            [_w for _w in [0.0176140071, 0.0406014298, 0.0626720483, 0.0832767416, 0.1019301199,
+                           0.1181945320, 0.1316886384, 0.1420961093, 0.1491729865, 0.1527533871,
+                           0.1527533871, 0.1491729865, 0.1420961093, 0.1316886384, 0.1181945320,
+                           0.1019301199, 0.0832767416, 0.0626720483, 0.0406014298, 0.0176140071]])
+
+
+def credible_interval_estimate(post_mean: float, post_sd: float, cred: float = 0.95) -> dict[str, Any]:
+    """后验可信区间（正态近似后验）：均值±z·sd，并给出实用等价判断。"""
+    try:
+        post_mean, post_sd = float(post_mean), float(post_sd)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if post_sd <= 0:
+        return {"ok": False, "error": "post_sd 须 >0"}
+    z = {0.9: 1.645, 0.95: 1.96, 0.99: 2.576}.get(round(cred, 2), 1.96)
+    lo, hi = post_mean - z * post_sd, post_mean + z * post_sd
+    return {"ok": True, "post_mean": round(post_mean, 4), "post_sd": round(post_sd, 4),
+            "cred": cred, "ci": [round(lo, 4), round(hi, 4)],
+            "excludes_zero": lo > 0 or hi < 0,
+            "interpretation": f"{cred:.0%} 可信区间{'不含' if (lo > 0 or hi < 0) else '含'} 0",
+            "note": "贝叶斯可信区间：可直接解释为参数落在区间的概率（与频率派 CI 不同）"}
+
+
+def bayesian_update_beta(prior_alpha: float, prior_beta: float,
+                         successes: int, trials: int) -> dict[str, Any]:
+    """Beta-Binomial 共轭更新：先验 Beta(α,β) + 数据 → 后验均值/95% 可信区间。"""
+    try:
+        a0, b0, s, n = float(prior_alpha), float(prior_beta), int(successes), int(trials)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if a0 <= 0 or b0 <= 0 or n < 0 or s < 0 or s > n:
+        return {"ok": False, "error": "α,β>0；0≤successes≤trials"}
+    a, b = a0 + s, b0 + (n - s)
+    mean = a / (a + b)
+    sd = math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)))
+    r = credible_interval_estimate(mean, sd, 0.95)
+    return {"ok": True, "prior": {"alpha": a0, "beta": b0, "mean": round(a0 / (a0 + b0), 4)},
+            "data": {"successes": s, "trials": n, "rate": round(s / n, 4) if n else None},
+            "posterior": {"alpha": round(a, 4), "beta": round(b, 4), "mean": round(mean, 4),
+                          "sd": round(sd, 4), "ci95": r["ci"]},
+            "shrinkage": "数据越多后验越接近数据率" if n > 10 else "样本少，后验主要受先验影响"}
+
+
+# ===== C. 回归（3）=====
+
+def ols_regression(X: list, y: list, feature_names: list = None) -> dict[str, Any]:
+    """多元线性回归（普通最小二乘，纯 Python）：系数/标准误/t/R²。"""
+    y = [float(v) for v in (y or [])]
+    if not X or len(X) != len(y) or len(X) < 3:
+        return {"ok": False, "error": "需 ≥3 行且 X/y 等长"}
+    k = len(X[0])
+    if any(len(r) != k for r in X):
+        return {"ok": False, "error": "X 各行列数不一致"}
+    n = len(y)
+    if n <= k:
+        return {"ok": False, "error": f"样本量 {n} 须 > 自变量数 {k}"}
+    # 加截距
+    Xd = [[1.0] + [float(v) for v in r] for r in X]
+    p = k + 1
+    # X'X 与 X'y
+    XtX = [[sum(Xd[i][a] * Xd[i][b] for i in range(n)) for b in range(p)] for a in range(p)]
+    Xty = [sum(Xd[i][a] * y[i] for i in range(n)) for a in range(p)]
+    # 高斯消元求逆
+    def solve(A, b):
+        m = len(A)
+        M = [row[:] + [b[i]] for i, row in enumerate(A)]
+        for c in range(m):
+            piv = max(range(c, m), key=lambda r: abs(M[r][c]))
+            M[c], M[piv] = M[piv], M[c]
+            if abs(M[c][c]) < 1e-12:
+                return None
+            for r in range(m):
+                if r != c:
+                    f = M[r][c] / M[c][c]
+                    for cc in range(c, m + 1):
+                        M[r][cc] -= f * M[c][cc]
+        return [M[i][m] / M[i][i] for i in range(m)]
+    beta = solve(XtX, Xty)
+    if beta is None:
+        return {"ok": False, "error": "X'X 奇异（自变量完全共线）"}
+    # 残差与 σ²
+    fitted = [sum(beta[j] * Xd[i][j] for j in range(p)) for i in range(n)]
+    resid = [y[i] - fitted[i] for i in range(n)]
+    df_resid = n - p
+    sigma2 = sum(r ** 2 for r in resid) / df_resid if df_resid > 0 else 0
+    # (X'X)^-1 对角
+    XtX_inv_diag = []
+    for j in range(p):
+        e = [0.0] * p
+        e[j] = 1.0
+        col = solve(XtX, e)
+        XtX_inv_diag.append(col[j] if col else 0)
+    se = [math.sqrt(sigma2 * d) if d > 0 else 0 for d in XtX_inv_diag]
+    tvals = [b / s if s > 0 else 0 for b, s in zip(beta, se)]
+    # t 分布双尾 p（正态近似 + 小样本校正因子）
+    def _t_p(t, dfree):
+        if dfree <= 0:
+            return 1.0
+        # 用正态近似乘以自由度校正（够用于显著性判断）
+        z = abs(t)
+        base = 2 * (1 - _norm_cdf(z))
+        # 校正：t 分布尾比正态厚，df 小时 p 更大
+        corr = 1 + (z ** 3 + z) / (4 * dfree) if z < 10 else 1
+        return min(1.0, base * corr)
+    pvals = [_t_p(t, df_resid) for t in tvals]
+    y_mean = _mean(y)
+    ss_tot = sum((v - y_mean) ** 2 for v in y)
+    ss_res = sum(r ** 2 for r in resid)
+    r2 = 1 - ss_res / ss_tot if ss_tot else 0
+    adj_r2 = 1 - (1 - r2) * (n - 1) / df_resid if df_resid > 0 else 0
+    names = ["intercept"] + (feature_names or [f"x{i + 1}" for i in range(k)])
+    coefs = [{"name": names[i], "beta": round(beta[i], 5), "se": round(se[i], 5),
+              "t": round(tvals[i], 3), "p_approx": round(pvals[i], 4),
+              "significant": pvals[i] < 0.05} for i in range(p)]
+    return {"ok": True, "n": n, "k": k, "df_resid": df_resid,
+            "coefficients": coefs, "r_squared": round(r2, 4), "adj_r_squared": round(adj_r2, 4),
+            "sigma": round(math.sqrt(sigma2), 4) if sigma2 else 0,
+            "note": "p 为正态近似；共线/异方差时考虑 statsmodels"}
+
+
+def logistic_regression(X: list, y: list, feature_names: list = None,
+                        iterations: int = 100, lr: float = 0.1) -> dict[str, Any]:
+    """逻辑回归（梯度下降，纯 Python）：系数/几率比/准确率/AUC。"""
+    y = [int(v) for v in (y or [])]
+    if not X or len(X) != len(y) or len(X) < 5:
+        return {"ok": False, "error": "需 ≥5 行且 X/y 等长"}
+    if set(y) - {0, 1}:
+        return {"ok": False, "error": "y 须为 0/1"}
+    k = len(X[0])
+    n = len(y)
+    # 标准化 X
+    cols = list(zip(*X))
+    mus = [_mean([float(v) for v in c]) for c in cols]
+    sds = [math.sqrt(_var([float(v) for v in c])) or 1 for c in cols]
+    Xs = [[(float(X[i][j]) - mus[j]) / sds[j] for j in range(k)] for i in range(n)]
+    beta = [0.0] * (k + 1)
+    def sigmoid(z):
+        return 1 / (1 + math.exp(-max(-30, min(30, z))))
+    for _ in range(int(iterations or 100)):
+        grad = [0.0] * (k + 1)
+        for i in range(n):
+            z = beta[0] + sum(beta[j + 1] * Xs[i][j] for j in range(k))
+            err = sigmoid(z) - y[i]
+            grad[0] += err
+            for j in range(k):
+                grad[j + 1] += err * Xs[i][j]
+        beta = [b - lr * g / n for b, g in zip(beta, grad)]
+    probs = [sigmoid(beta[0] + sum(beta[j + 1] * Xs[i][j] for j in range(k))) for i in range(n)]
+    preds = [1 if p >= 0.5 else 0 for p in probs]
+    acc = sum(p == t for p, t in zip(preds, y)) / n
+    # AUC（秩法）
+    pos = [p for p, t in zip(probs, y) if t == 1]
+    neg = [p for p, t in zip(probs, y) if t == 0]
+    auc = (sum(1 for a in pos for b in neg if a > b) + 0.5 * sum(1 for a in pos for b in neg if a == b)) / (len(pos) * len(neg)) if pos and neg else None
+    names = ["intercept"] + (feature_names or [f"x{i + 1}" for i in range(k)])
+    return {"ok": True, "n": n, "k": k,
+            "coefficients": [{"name": names[i], "beta_std": round(beta[i], 4),
+                              "odds_ratio": round(math.exp(beta[i]), 3)} for i in range(k + 1)],
+            "accuracy": round(acc, 4),
+            "auc": round(auc, 4) if auc is not None else None,
+            "note": "系数基于标准化 X；梯度下降，精确值建议 sklearn/statsmodels"}
+
+
+def survival_km(times: list, events: list, groups: list = None) -> dict[str, Any]:
+    """Kaplan-Meier 生存曲线 + log-rank 检验（两组）。"""
+    times = [float(t) for t in (times or [])]
+    events = [int(e) for e in (events or [])]
+    if len(times) != len(events) or len(times) < 3:
+        return {"ok": False, "error": "需 ≥3 条记录且 times/events 等长"}
+    def km_curve(ts, es):
+        order = sorted(range(len(ts)), key=lambda i: ts[i])
+        ts = [ts[i] for i in order]
+        es = [es[i] for i in order]
+        n = len(ts)
+        at_risk = n
+        s = 1.0
+        curve = [{"time": 0, "surv": 1.0, "at_risk": n}]
+        i = 0
+        while i < n:
+            t = ts[i]
+            d = sum(1 for j in range(i, n) if ts[j] == t and es[j] == 1)
+            c = sum(1 for j in range(i, n) if ts[j] == t and es[j] == 0)
+            if d > 0 and at_risk > 0:
+                s *= (1 - d / at_risk)
+                curve.append({"time": t, "surv": round(s, 4), "at_risk": at_risk, "events": d})
+            at_risk -= d + c
+            i += d + c
+        return curve
+    if groups is None:
+        curve = km_curve(times, events)
+        med = next((p["time"] for p in curve if p["surv"] <= 0.5), None)
+        return {"ok": True, "n": len(times), "events": sum(events), "curve": curve,
+                "median_survival": med}
+    groups = [str(g) for g in groups]
+    if len(groups) != len(times) or len(set(groups)) != 2:
+        return {"ok": False, "error": "两组需与 times 等长且恰好 2 个组名"}
+    g_names = sorted(set(groups))
+    split = {g: [(t, e) for t, e, gg in zip(times, events, groups) if gg == g] for g in g_names}
+    curves = {g: km_curve([x[0] for x in v], [x[1] for x in v]) for g, v in split.items()}
+    # log-rank：合并时间点，计算 (O-E)²/V
+    all_times = sorted(set(times))
+    O = {g: 0 for g in g_names}
+    E = {g: 0.0 for g in g_names}
+    V = 0.0
+    for t in all_times:
+        n_g = {g: sum(1 for tt, _ in split[g] if tt >= t) for g in g_names}
+        d_g = {g: sum(1 for tt, ee in split[g] if tt == t and ee == 1) for g in g_names}
+        n = sum(n_g.values())
+        d = sum(d_g.values())
+        if d == 0 or n == 0:
+            continue
+        for g in g_names:
+            O[g] += d_g[g]
+            E[g] += d * n_g[g] / n
+        V += d * (n - d) * (n_g[g_names[0]] * n_g[g_names[1]]) / (n ** 2 * (n - 1)) if n > 1 else 0
+    chi2 = sum((O[g] - E[g]) ** 2 for g in g_names) / V if V > 0 else 0
+    p = 1 - _chi2_cdf(chi2, 1)
+    return {"ok": True, "groups": {g: {"n": len(split[g]), "events": sum(e for _, e in split[g]),
+                                        "curve": curves[g],
+                                        "median": next((p["time"] for p in curves[g] if p["surv"] <= 0.5), None)}
+                                  for g in g_names},
+            "logrank": {"chi2": round(chi2, 3), "df": 1, "p_approx": round(p, 4),
+                        "significant": p < 0.05}}
+
+
+def _chi2_cdf(x: float, df: int) -> float:
+    """卡方分布 CDF（正态近似，df≥1）。"""
+    if df <= 0:
+        return 0.0
+    z = (x - df) / math.sqrt(2 * df) if df > 0 else 0
+    return _norm_cdf(z * (1 - 2 / (9 * df)) + (2 / (9 * df) - 1) * 0) if df > 0 else 0
+
+
+# ===== D. ML 实验评估（4）=====
+
+def classification_report(y_true: list, y_pred: list, labels: list = None) -> dict[str, Any]:
+    """分类评估：混淆矩阵 + 每类 precision/recall/F1 + 宏平均。"""
+    if not y_true or len(y_true) != len(y_pred):
+        return {"ok": False, "error": "y_true/y_pred 等长且非空"}
+    labels = labels or sorted(set(y_true) | set(y_pred))
+    n = len(y_true)
+    cm = {t: {p: sum(1 for a, b in zip(y_true, y_pred) if a == t and b == p) for p in labels} for t in labels}
+    per = {}
+    for c in labels:
+        tp = cm[c][c]
+        fp = sum(cm[o][c] for o in labels if o != c)
+        fn = sum(cm[c][o] for o in labels if o != c)
+        prec = tp / (tp + fp) if tp + fp else 0
+        rec = tp / (tp + fn) if tp + fn else 0
+        f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0
+        per[c] = {"precision": round(prec, 3), "recall": round(rec, 3), "f1": round(f1, 3),
+                  "support": sum(cm[c].values())}
+    acc = sum(cm[c][c] for c in labels) / n
+    macro_f1 = _mean([v["f1"] for v in per.values()])
+    return {"ok": True, "n": n, "accuracy": round(acc, 4), "macro_f1": round(macro_f1, 4),
+            "confusion_matrix": cm, "per_class": per,
+            "worst_class": min(per.items(), key=lambda kv: kv[1]["f1"])[0]}
+
+
+def cross_validation_scores(scores_folds: list, metric: str = "accuracy") -> dict[str, Any]:
+    """交叉验证汇总：k 折得分 → 均值/标准差/95%CI + 折间稳定性。"""
+    s = [float(v) for v in (scores_folds or [])]
+    if len(s) < 2:
+        return {"ok": False, "error": "需 ≥2 折得分"}
+    m, sd = _mean(s), math.sqrt(_var(s))
+    se = sd / math.sqrt(len(s))
+    return {"ok": True, "metric": metric, "k": len(s),
+            "mean": round(m, 4), "sd": round(sd, 4), "se": round(se, 4),
+            "ci95": [round(m - 1.96 * se, 4), round(m + 1.96 * se, 4)],
+            "folds": [round(v, 4) for v in s],
+            "range": round(max(s) - min(s), 4),
+            "stability": "稳定（sd<0.02）" if sd < 0.02 else "一般（sd<0.05）" if sd < 0.05 else "不稳定（sd≥0.05）",
+            "note": "折间差异大 → 数据分布不均或模型对方差敏感"}
+
+
+def learning_curve_data(train_sizes: list, train_scores: list, val_scores: list) -> dict[str, Any]:
+    """学习曲线诊断：过拟合/欠拟合判断。"""
+    if not (len(train_sizes) == len(train_scores) == len(val_scores)):
+        return {"ok": False, "error": "三列表等长"}
+    if len(train_sizes) < 2:
+        return {"ok": False, "error": "需 ≥2 个训练规模"}
+    gap_final = train_scores[-1] - val_scores[-1]
+    val_trend = val_scores[-1] - val_scores[0]
+    diag = ("过拟合（训练远高于验证）" if gap_final > 0.1 else
+            "欠拟合（两者都低）" if val_scores[-1] < 0.7 and train_scores[-1] < 0.8 else
+            "良好拟合")
+    converging = abs(val_scores[-1] - val_scores[-2]) < 0.02 if len(val_scores) > 1 else False
+    return {"ok": True, "diagnosis": diag, "final_gap": round(gap_final, 4),
+            "val_improvement": round(val_trend, 4),
+            "more_data_helps": not converging and val_trend > 0,
+            "points": [{"train_size": n, "train": round(t, 4), "val": round(v, 4)}
+                       for n, t, v in zip(train_sizes, train_scores, val_scores)],
+            "advice": "加数据/正则化" if diag.startswith("过拟合") else
+            "加特征/加模型容量" if diag.startswith("欠拟合") else
+            "维持；可尝试更复杂模型看是否还有提升" if not converging else "已收敛"}
+
+
+def ablation_summary(baseline: dict, ablations: dict, higher_is_better: bool = True) -> dict[str, Any]:
+    """消融实验汇总：各组件移除后相对基线的变化 + 贡献排序。"""
+    if not baseline or not ablations:
+        return {"ok": False, "error": "baseline {metric: val} 与 ablations {名: {metric: val}}"}
+    metrics = list(baseline)
+    rows = []
+    for name, vals in ablations.items():
+        delta = {}
+        for m in metrics:
+            if m in vals:
+                d = vals[m] - baseline[m]
+                pct = d / baseline[m] * 100 if baseline[m] else 0
+                delta[m] = {"ablation": round(vals[m], 4), "delta": round(d, 4),
+                            "pct": round(pct, 2)}
+        rows.append({"ablation": name, **delta})
+    # 按第一个指标的贡献排序（移除后下降越多 = 贡献越大）
+    m0 = metrics[0]
+    def contribution(r):
+        d = r.get(m0, {}).get("delta", 0)
+        return -d if higher_is_better else d
+    rows.sort(key=contribution, reverse=True)
+    return {"ok": True, "baseline": baseline, "ranked": rows,
+            "most_important": rows[0]["ablation"] if rows else None,
+            "note": "按移除后的性能下降排序；下降越多 = 该组件越重要"}
+
+
+# ===== E. 稳健性（3）=====
+
+def bootstrap_ci(data: list, stat: str = "mean", n_boot: int = 2000, conf: float = 0.95) -> dict[str, Any]:
+    """Bootstrap 置信区间（纯 Python，可复现种子）。"""
+    import random as _r
+    data = [float(v) for v in (data or [])]
+    if len(data) < 3:
+        return {"ok": False, "error": "需 ≥3 个观测"}
+    n_boot = max(200, min(int(n_boot or 2000), 10000))
+    _r.seed(42)
+    def stat_fn(x):
+        if stat == "median":
+            s = sorted(x)
+            return s[len(s) // 2] if len(s) % 2 else (s[len(s) // 2 - 1] + s[len(s) // 2]) / 2
+        return _mean(x)
+    boots = []
+    n = len(data)
+    for _ in range(n_boot):
+        sample = [data[_r.randrange(n)] for _ in range(n)]
+        boots.append(stat_fn(sample))
+    boots.sort()
+    alpha = 1 - conf
+    lo = boots[int(alpha / 2 * n_boot)]
+    hi = boots[int((1 - alpha / 2) * n_boot)]
+    point = stat_fn(data)
+    return {"ok": True, "stat": stat, "n": n, "n_boot": n_boot,
+            "point": round(point, 4), "ci": [round(lo, 4), round(hi, 4)], "conf": conf,
+            "boot_se": round(math.sqrt(_var(boots)), 4),
+            "bias": round(_mean(boots) - point, 4),
+            "note": "百分位法；bias 大时考虑 BCa"}
+
+
+def permutation_test(a: list, b: list, n_perm: int = 5000, alternative: str = "two-sided") -> dict[str, Any]:
+    """置换检验（非参数）：均值差 → p 值（可复现种子）。"""
+    import random as _r
+    a = [float(v) for v in (a or [])]
+    b = [float(v) for v in (b or [])]
+    if len(a) < 2 or len(b) < 2:
+        return {"ok": False, "error": "每组 ≥2"}
+    n_perm = max(200, min(int(n_perm or 5000), 50000))
+    obs = _mean(a) - _mean(b)
+    pooled = a + b
+    na = len(a)
+    _r.seed(42)
+    count = 0
+    for _ in range(n_perm):
+        _r.shuffle(pooled)
+        diff = _mean(pooled[:na]) - _mean(pooled[na:])
+        if alternative == "greater":
+            if diff >= obs:
+                count += 1
+        elif alternative == "less":
+            if diff <= obs:
+                count += 1
+        else:
+            if abs(diff) >= abs(obs):
+                count += 1
+    p = (count + 1) / (n_perm + 1)
+    return {"ok": True, "observed_diff": round(obs, 4), "n_perm": n_perm,
+            "p": round(p, 4), "alternative": alternative,
+            "significant": p < 0.05,
+            "note": "不假设正态；小样本时的可靠替代"}
+
+
+def sensitivity_analysis(base_result: float, scenarios: dict, threshold_pct: float = 10) -> dict[str, Any]:
+    """敏感性分析：各假设变动对结果的影响 → 哪些假设是关键。"""
+    try:
+        base = float(base_result)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "base_result 须为数值"}
+    if not scenarios:
+        return {"ok": False, "error": "scenarios {假设名: 结果值}"}
+    rows = []
+    for name, val in scenarios.items():
+        try:
+            v = float(val)
+        except (TypeError, ValueError):
+            continue
+        change = (v - base) / base * 100 if base else 0
+        rows.append({"assumption": name, "result": round(v, 4),
+                     "change_pct": round(change, 2),
+                     "critical": abs(change) >= threshold_pct})
+    critical = [r["assumption"] for r in rows if r["critical"]]
+    rows.sort(key=lambda r: -abs(r["change_pct"]))
+    return {"ok": True, "base": base, "threshold_pct": threshold_pct,
+            "scenarios": rows, "critical_assumptions": critical,
+            "robust": not critical,
+            "verdict": "结论对所有假设稳健" if not critical
+            else f"结论依赖 {len(critical)} 个关键假设：{critical}（变动 ≥{threshold_pct}%）"}
+
+
+# ===== F. 数据清洗（3）=====
+
+def outlier_detect(values: list, method: str = "iqr", threshold: float = 1.5) -> dict[str, Any]:
+    """异常值检测：IQR / Z-score / 改进 Z-score（MAD）。"""
+    vals = [float(v) for v in (values or [])]
+    vals = [v for v in vals if not math.isnan(v)]
+    if len(vals) < 4:
+        return {"ok": False, "error": "需 ≥4 个数值"}
+    method = str(method or "iqr").lower()
+    s = sorted(vals)
+    n = len(s)
+    if method == "zscore":
+        m, sd = _mean(vals), math.sqrt(_var(vals))
+        scores = [(v - m) / sd if sd else 0 for v in vals]
+        cutoff = float(threshold) if threshold else 3.0
+        idx = [i for i, z in enumerate(scores) if abs(z) > cutoff]
+        label = f"Z-score（|z|>{cutoff}）"
+    elif method == "mad":
+        med = s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
+        mad = _mean([abs(v - med) for v in vals]) or 1e-9
+        scores = [0.6745 * (v - med) / mad for v in vals]
+        cutoff = float(threshold) if threshold else 3.5
+        idx = [i for i, z in enumerate(scores) if abs(z) > cutoff]
+        label = f"改进 Z-score（MAD，|z|>{cutoff}）"
+    else:
+        q1 = s[n // 4]
+        q3 = s[3 * n // 4]
+        iqr = q3 - q1
+        lo, hi = q1 - float(threshold) * iqr, q3 + float(threshold) * iqr
+        scores = [0.0] * n
+        idx = [i for i, v in enumerate(vals) if v < lo or v > hi]
+        label = f"IQR（[{lo:.3f}, {hi:.3f}] 之外）"
+    return {"ok": True, "method": label, "n": n,
+            "n_outliers": len(idx),
+            "outliers": [{"index": i, "value": round(vals[i], 4)} for i in sorted(idx)],
+            "outlier_pct": round(len(idx) / n * 100, 2),
+            "cleaned_n": n - len(idx),
+            "advice": "保留并报告" if len(idx) / n < 0.02 else "检查是否测量错误；考虑稳健统计"}
+
+
+def missing_data_plan(data: dict) -> dict[str, Any]:
+    """缺失数据处置方案：各列缺失模式 → 机制推断（MCAR/MAR/MNAR 倾向）→ 推荐处理。"""
+    if not isinstance(data, dict) or not data:
+        return {"ok": False, "error": "data {列: [值或 None…]}"}
+    cols = {}
+    n = max(len(v) for v in data.values())
+    total_missing = 0
+    for c, vals in data.items():
+        miss = sum(1 for v in vals if v is None or (isinstance(v, float) and math.isnan(v)))
+        total_missing += miss
+        cols[c] = {"n": len(vals), "missing": miss, "pct": round(miss / len(vals) * 100, 1) if vals else 0}
+    overall_pct = total_missing / (n * len(data)) * 100 if n else 0
+    # 缺失与其他列的相关（简化：缺失多的列是否集中在同几行）
+    recommendations = []
+    for c, info in cols.items():
+        if info["pct"] == 0:
+            continue
+        if info["pct"] > 40:
+            recommendations.append(f"{c}：缺失 {info['pct']}% → 考虑删除该列或单独建模")
+        elif info["pct"] > 10:
+            recommendations.append(f"{c}：缺失 {info['pct']}% → 多重插补（MICE），勿用单一均值")
+        else:
+            recommendations.append(f"{c}：缺失 {info['pct']}% → 中位数/众数插补或成对删除可接受")
+    return {"ok": True, "n_rows": n, "columns": cols,
+            "overall_missing_pct": round(overall_pct, 2),
+            "mechanism_hint": "整体缺失 <5% 时机制影响小；>10% 需论证 MCAR/MAR" if overall_pct < 10
+            else "缺失较多：须分析缺失模式（缺失是否与观测值相关），谨慎推断",
+            "recommendations": recommendations or ["无缺失"]}
+
+
+def data_normalization(data: list, method: str = "zscore") -> dict[str, Any]:
+    """数据标准化：z-score / min-max / robust（中位数+IQR）。"""
+    vals = [float(v) for v in (data or []) if v is not None and not math.isnan(float(v))]
+    if len(vals) < 2:
+        return {"ok": False, "error": "需 ≥2 个数值"}
+    method = str(method or "zscore").lower()
+    if method == "minmax":
+        lo, hi = min(vals), max(vals)
+        rng = hi - lo or 1
+        out = [(v - lo) / rng for v in vals]
+        params = {"min": lo, "max": hi}
+        label = "min-max（→[0,1]）"
+    elif method == "robust":
+        s = sorted(vals)
+        med = s[len(s) // 2]
+        q1, q3 = s[len(s) // 4], s[3 * len(s) // 4]
+        iqr = (q3 - q1) or 1
+        out = [(v - med) / iqr for v in vals]
+        params = {"median": med, "iqr": q3 - q1}
+        label = "robust（中位数/IQR）"
+    else:
+        m, sd = _mean(vals), math.sqrt(_var(vals))
+        sd = sd or 1
+        out = [(v - m) / sd for v in vals]
+        params = {"mean": m, "sd": sd}
+        label = "z-score"
+    return {"ok": True, "method": label, "n": len(vals), "params": {k: round(v, 4) for k, v in params.items()},
+            "normalized": [round(v, 4) for v in out],
+            "advice": "有异常值用 robust；需要 [0,1] 用 min-max；其余 z-score"}

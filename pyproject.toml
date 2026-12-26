@@ -21,6 +21,9 @@ sciforge-desktop = "cli.main:main"
 
 [tool.setuptools.packages.find]
 include = ["cli*", "core*", "api*", "sessions*", "agent*", "gui*", "sciforge*"]
+[tool.ruff]
+extend-exclude = ["electron/release", "electron/node_modules", "build", "dist"]
+
 [tool.ruff.lint]
 # 项目基线（与 CI 历史注释一致）：E4/E7/E9 语法与运行时错误 + F pyflakes（含 F821）。
 # 更宽的风格族（I/UP/RUF/BLE/C/FURB 等）不设门；本配置 2026-12-16 登记后 CI 直接采用。

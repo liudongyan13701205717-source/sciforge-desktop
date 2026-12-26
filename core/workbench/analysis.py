@@ -1226,3 +1226,487 @@ def citation_balance(text: str) -> dict[str, Any]:
     return {"ok": True, "n_paras": len(counts), "counts": counts,
             "mean": round(avg, 2), "overcited_paras": dense, "uncited_paras": sparse,
             "verdict": (f"均 {avg:.1f} 引/段；过密段 {dense}，无引段 {sparse}")}
+
+
+# ---------- T47 核心轮：统计方法 / 图表 / 文献计量 / 研究生工具 / 实验设计 ----------
+
+# ===== A. 统计方法（6）=====
+
+def anova_oneway(groups: dict) -> dict[str, Any]:
+    """单因素方差分析（纯 Python）：F 统计量、组间/组内平方和、eta² 效应量。"""
+    groups = {k: [float(x) for x in v] for k, v in (groups or {}).items() if v}
+    if len(groups) < 2:
+        return {"ok": False, "error": "至少 2 组"}
+    all_v = [x for v in groups.values() for x in v]
+    n = len(all_v)
+    grand = _mean(all_v)
+    ss_between = sum(len(v) * (_mean(v) - grand) ** 2 for v in groups.values())
+    ss_within = sum(sum((x - _mean(v)) ** 2 for x in v) for v in groups.values())
+    df_b, df_w = len(groups) - 1, n - len(groups)
+    ms_b = ss_between / df_b if df_b else 0
+    ms_w = ss_within / df_w if df_w else 0
+    f_stat = ms_b / ms_w if ms_w else 0
+    ss_total = ss_between + ss_within
+    eta2 = ss_between / ss_total if ss_total else 0
+    return {"ok": True,
+            "groups": {k: {"n": len(v), "mean": round(_mean(v), 3),
+                           "sd": round(math.sqrt(_var(v)), 3)} for k, v in groups.items()},
+            "F": round(f_stat, 3), "df_between": df_b, "df_within": df_w,
+            "SS_between": round(ss_between, 3), "SS_within": round(ss_within, 3),
+            "eta_squared": round(eta2, 3),
+            "effect_size": "大" if eta2 >= 0.14 else "中" if eta2 >= 0.06 else "小",
+            "note": "p 值需查 F 分布表或 scipy；eta² 为效应量"}
+
+
+def correlation_matrix(variables: dict) -> dict[str, Any]:
+    """相关矩阵（Pearson）：变量 dict → 两两 r + 强弱/方向标注。"""
+    variables = {k: [float(x) for x in v] for k, v in (variables or {}).items() if len(v) >= 2}
+    if len(variables) < 2:
+        return {"ok": False, "error": "至少 2 个变量"}
+    lens = {len(v) for v in variables.values()}
+    if len(lens) > 1:
+        return {"ok": False, "error": f"变量长度不一致：{lens}"}
+    names = list(variables)
+
+    def r(a, b):
+        ma, mb = _mean(a), _mean(b)
+        num = sum((x - ma) * (y - mb) for x, y in zip(a, b))
+        da = math.sqrt(sum((x - ma) ** 2 for x in a))
+        db = math.sqrt(sum((y - mb) ** 2 for y in b))
+        return num / (da * db) if da and db else 0
+
+    matrix = {}
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            v = r(variables[a], variables[b])
+            matrix[f"{a}~{b}"] = {
+                "r": round(v, 3),
+                "strength": "强" if abs(v) >= 0.7 else "中" if abs(v) >= 0.4 else "弱" if abs(v) >= 0.2 else "极弱/无",
+                "direction": "正" if v > 0 else "负" if v < 0 else "无"}
+    return {"ok": True, "n": len(variables[names[0]]), "pairs": matrix,
+            "strongest": max(matrix.items(), key=lambda kv: abs(kv[1]["r"]))[0] if matrix else None}
+
+
+def effect_size_ci(mean_diff: float, sd_pooled: float, n1: int, n2: int,
+                   conf: float = 0.95) -> dict[str, Any]:
+    """Cohen's d 及其置信区间（正态近似）。"""
+    try:
+        mean_diff, sd_pooled, n1, n2 = float(mean_diff), float(sd_pooled), int(n1), int(n2)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if sd_pooled <= 0 or n1 < 2 or n2 < 2:
+        return {"ok": False, "error": "sd 须 >0 且每组 n≥2"}
+    d = mean_diff / sd_pooled
+    se = math.sqrt((n1 + n2) / (n1 * n2) + d ** 2 / (2 * (n1 + n2)))
+    z = 1.96 if conf >= 0.95 else 1.645
+    lo, hi = d - z * se, d + z * se
+    sig = "显著（区间不含 0）" if lo > 0 or hi < 0 else "不显著（区间含 0）"
+    return {"ok": True, "d": round(d, 3), "ci95": [round(lo, 3), round(hi, 3)],
+            "se": round(se, 3), "interpretation": sig,
+            "magnitude": "大" if abs(d) >= 0.8 else "中" if abs(d) >= 0.5 else "小" if abs(d) >= 0.2 else "可忽略"}
+
+
+def sample_size_estimator(effect_d: float = 0.5, alpha: float = 0.05, power: float = 0.8) -> dict[str, Any]:
+    """两独立样本 t 检验样本量估算（每组），正态近似公式。"""
+    try:
+        d = abs(float(effect_d))
+        alpha, power = float(alpha), float(power)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if d <= 0:
+        return {"ok": False, "error": "effect_d 须 >0"}
+    z_a = 1.96 if alpha <= 0.05 else 1.645
+    z_b = {0.8: 0.84, 0.9: 1.28, 0.7: 0.52}.get(round(power, 1), 0.84)
+    n = math.ceil(2 * ((z_a + z_b) / d) ** 2)
+    return {"ok": True, "n_per_group": n, "total": n * 2,
+            "effect_d": d, "alpha": alpha, "power": power,
+            "magnitude": "大" if d >= 0.8 else "中" if d >= 0.5 else "小" if d >= 0.2 else "极小",
+            "note": "正态近似；精确值需 G*Power 或 statsmodels"}
+
+
+def multiple_comparison_correction(p_values: list, method: str = "bh") -> dict[str, Any]:
+    """多重比较校正：Bonferroni / BH（Benjamini-Hochberg，FDR）。"""
+    p_values = [float(p) for p in (p_values or [])]
+    if not p_values:
+        return {"ok": False, "error": "p_values 为空"}
+    if any(p < 0 or p > 1 for p in p_values):
+        return {"ok": False, "error": "p 值须在 [0,1]"}
+    m = len(p_values)
+    method = str(method or "bh").lower()
+    if method == "bonferroni":
+        adj = [min(1.0, p * m) for p in p_values]
+        label = "Bonferroni（FWER）"
+    else:
+        order = sorted(range(m), key=lambda i: p_values[i])
+        adj = [0.0] * m
+        prev = 1.0
+        for rank, i in reversed(list(enumerate(order, 1))):
+            val = min(prev, p_values[i] * m / rank)
+            adj[i] = val
+            prev = val
+        label = "Benjamini-Hochberg（FDR）"
+    sig_raw = sum(1 for p in p_values if p < 0.05)
+    sig_adj = sum(1 for p in adj if p < 0.05)
+    return {"ok": True, "method": label, "m": m,
+            "results": [{"raw": round(p, 4), "adjusted": round(a, 4),
+                         "sig_raw": p < 0.05, "sig_adj": a < 0.05} for p, a in zip(p_values, adj)],
+            "n_sig_raw": sig_raw, "n_sig_adjusted": sig_adj,
+            "note": f"校正后 {sig_adj}/{sig_raw} 个仍显著" if sig_adj < sig_raw else "全部保持显著"}
+
+
+def power_analysis(effect_d: float, n1: int, n2: int, alpha: float = 0.05) -> dict[str, Any]:
+    """事后功效分析：给定效应量与样本量，算检测出该效应的概率（正态近似）。"""
+    try:
+        d, n1, n2, alpha = abs(float(effect_d)), int(n1), int(n2), float(alpha)
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "参数须为数值"}
+    if n1 < 2 or n2 < 2:
+        return {"ok": False, "error": "每组 n≥2"}
+    z_a = 1.96 if alpha <= 0.05 else 1.645
+    ncp = d / math.sqrt(1 / n1 + 1 / n2)
+    power = _norm_cdf(ncp - z_a)
+    return {"ok": True, "power": round(power, 3), "effect_d": d, "n1": n1, "n2": n2,
+            "adequate": power >= 0.8,
+            "verdict": f"功效 {power:.0%}（{'充足' if power >= 0.8 else '不足，可能漏检真实效应'}）"}
+
+
+# ===== B. 图表与可视化数据（3）=====
+
+def chart_spec(data: dict, chart_type: str = "auto", title: str = "") -> dict[str, Any]:
+    """图表规格生成（Vega-Lite JSON）：数据 + 类型 → 可渲染 spec。"""
+    if not isinstance(data, dict) or not data:
+        return {"ok": False, "error": "data 为空（{x: [...], y: [...]} 或 {series: {name: [...]}}）"}
+    title = str(title or "")
+    if chart_type == "auto":
+        chart_type = "line" if "y" in data and len(data.get("x", [])) > 8 else "bar"
+    if "series" in data:
+        x = data.get("x") or []
+        if not x:
+            first = next(iter(data["series"].values()))
+            x = list(range(len(first)))
+        values = []
+        for name, ys in data["series"].items():
+            values.extend({"x": xi, "y": yi, "series": name} for xi, yi in zip(x, ys))
+        enc = {"x": {"field": "x", "type": "nominal"}, "y": {"field": "y", "type": "quantitative"},
+               "color": {"field": "series", "type": "nominal"}}
+    else:
+        y = data.get("y")
+        if not y:
+            return {"ok": False, "error": "data 需含 y 或 series"}
+        x = data.get("x") or list(range(len(y)))
+        values = [{"x": xi, "y": yi} for xi, yi in zip(x, y)]
+        enc = {"x": {"field": "x", "type": "nominal"}, "y": {"field": "y", "type": "quantitative"}}
+    mark = {"line": "line", "bar": "bar", "point": "point", "area": "area"}.get(chart_type, "bar")
+    spec = {"$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+            "title": title, "data": {"values": values},
+            "mark": mark, "encoding": enc}
+    return {"ok": True, "chart_type": mark, "n_points": len(values), "vega_lite": spec}
+
+
+def figure_caption_draft(figure_desc: str, finding: str = "", panel: str = "") -> dict[str, Any]:
+    """图注起草：图内容 → 结构化图注 + 自查清单（What/How/Show/So-what）。"""
+    figure_desc = str(figure_desc or "").strip()
+    if not figure_desc:
+        return {"ok": False, "error": "figure_desc 为空"}
+    finding = str(finding or "").strip()
+    panel = str(panel or "").strip()
+    parts = [f"**{('Figure ' + panel) if panel else 'Figure'}.** {figure_desc}"]
+    if finding:
+        parts.append(f"结果显示：{finding}")
+    parts.append("误差线/样本量/统计方法：[请补充]")
+    parts.append("比例尺/单位/图例：[请补充]")
+    return {"ok": True, "caption": " ".join(parts),
+            "checklist": ["图注能脱离正文独立理解", "说明了 n 和统计检验",
+                          "缩写已定义", "单位已标", "与正文引用编号一致"]}
+
+
+def table_to_latex_booktabs(rows: list, header: list = None, caption: str = "",
+                            label: str = "", note: str = "") -> dict[str, Any]:
+    """行数据 → booktabs 表格（支持表注、列对齐自动猜测）。"""
+    if not rows:
+        return {"ok": False, "error": "rows 为空"}
+    header = header or [f"列{i + 1}" for i in range(len(rows[0]))]
+    if len(header) != len(rows[0]):
+        return {"ok": False, "error": f"header 列数 {len(header)} != 数据列数 {len(rows[0])}"}
+
+    def is_num(s):
+        return bool(re.fullmatch(r"[-+]?\d+(\.\d+)?%?", str(s).strip()))
+
+    ncol = len(header)
+    aligns = "".join("r" if all(is_num(r[i]) for r in rows) else "l" for i in range(ncol))
+    lines = ["\\begin{table}[htbp]", "\\centering",
+             f"\\caption{{{caption or 'TODO'}}}" + (f" \\label{{{label}}}" if label else ""),
+             f"\\begin{{tabular}}{{{aligns}}}", "\\toprule",
+             " & ".join(header) + " \\\\", "\\midrule"]
+    for r in rows:
+        lines.append(" & ".join(str(c) for c in r) + " \\\\")
+    lines += ["\\bottomrule"]
+    if note:
+        lines.append(f"\\begin{{tablenotes}}\\small\\item {note}\\end{{tablenotes}}")
+    lines += ["\\end{tabular}", "\\end{table}"]
+    return {"ok": True, "latex": "\n".join(lines), "n_rows": len(rows), "n_cols": ncol, "align": aligns}
+
+
+# ===== C. 文献计量（3）=====
+
+def bibliometric_overview(cards: list) -> dict[str, Any]:
+    """文献计量总览：年份分布 / Lotka / Bradford / 合作率。"""
+    if not cards:
+        return {"ok": False, "error": "cards 为空"}
+    years, authors, venues = Counter(), Counter(), Counter()
+    multi = 0
+    for c in cards:
+        y = str(c.get("year", ""))
+        if y.isdigit():
+            years[y] += 1
+        names = [a.strip() for a in re.split(r"[,，;；]|\s+and\s+", str(c.get("authors", ""))) if a.strip()]
+        for a in names:
+            authors[a.split()[-1] if a.isascii() else a] += 1
+        if len(names) > 1:
+            multi += 1
+        if c.get("venue"):
+            venues[_norm(c["venue"])] += 1
+    n = len(cards)
+    one_pub = sum(1 for _, c in authors.items() if c == 1)
+    lotka = round(one_pub / len(authors), 2) if authors else 0
+    v_sorted = [c for _, c in venues.most_common()]
+    third = max(1, len(v_sorted) // 3)
+    bradford = round(sum(v_sorted[:third]) / n, 2) if v_sorted else 0
+    return {"ok": True, "n": n,
+            "years": dict(sorted(years.items())),
+            "year_span": f"{min(years)}–{max(years)}" if years else "—",
+            "n_authors": len(authors), "top_authors": authors.most_common(5),
+            "lotka_single_pub_ratio": lotka,
+            "n_venues": len(venues), "top_venues": venues.most_common(5),
+            "bradford_core_ratio": bradford,
+            "collab_rate": round(multi / n, 2),
+            "avg_authors_per_paper": round(sum(authors.values()) / n, 2)}
+
+
+def keyword_trends(cards: list, top_n: int = 5) -> dict[str, Any]:
+    """关键词逐年趋势：每年 Top 词 + 新兴词 + 衰退词。"""
+    if not cards:
+        return {"ok": False, "error": "cards 为空"}
+    by_year = defaultdict(Counter)
+    stop = {"the", "and", "for", "with", "from", "based", "using", "via", "study", "analysis",
+            "model", "models", "method", "methods", "learning", "deep", "neural", "network"}
+    for c in cards:
+        y = str(c.get("year", ""))
+        if not y.isdigit():
+            continue
+        toks = [w for w in _tokens(str(c.get("title", ""))) if len(w) >= 3 and w not in stop]
+        by_year[y].update(set(toks))
+    years = sorted(by_year)
+    if len(years) < 2:
+        return {"ok": False, "error": "需 ≥2 个年份"}
+    yearly_top = {y: by_year[y].most_common(int(top_n or 5)) for y in years}
+    first_seen = {}
+    for y in years:
+        for w in by_year[y]:
+            first_seen.setdefault(w, y)
+    mid = years[len(years) // 2]
+    growth = {}
+    for w in first_seen:
+        early = sum(by_year[y][w] for y in years if y < mid)
+        late = sum(by_year[y][w] for y in years if y >= mid)
+        if late + early >= 3:
+            growth[w] = late - early
+    rising = sorted(growth.items(), key=lambda kv: -kv[1])[:8]
+    falling = sorted(growth.items(), key=lambda kv: kv[1])[:5]
+    return {"ok": True, "years": years, "yearly_top": yearly_top,
+            "emerging": [{"word": w, "first_year": first_seen[w]} for w, _ in rising],
+            "declining": [{"word": w, "first_year": first_seen[w]} for w, _ in falling]}
+
+
+def coauthor_metrics(cards: list) -> dict[str, Any]:
+    """合作网络指标：密度 / 平均度 / 连通分量 / 桥接作者。"""
+    if not cards:
+        return {"ok": False, "error": "cards 为空"}
+    edges, nodes = set(), set()
+    for c in cards:
+        names = sorted({_norm(a.strip().split()[-1] if a.strip().isascii() else a.strip())
+                        for a in re.split(r"[,，;；]|\s+and\s+", str(c.get("authors", ""))) if a.strip()})
+        nodes.update(names)
+        for i in range(len(names)):
+            for j in range(i + 1, len(names)):
+                edges.add((names[i], names[j]))
+    adj = defaultdict(set)
+    for a, b in edges:
+        adj[a].add(b)
+        adj[b].add(a)
+    n, m = len(nodes), len(edges)
+    density = round(2 * m / (n * (n - 1)), 3) if n > 1 else 0
+    seen, comps = set(), 0
+    for s in nodes:
+        if s in seen:
+            continue
+        comps += 1
+        stack = [s]
+        while stack:
+            v = stack.pop()
+            if v in seen:
+                continue
+            seen.add(v)
+            stack.extend(adj[v] - seen)
+
+    def n_comps(exclude):
+        ns, sn, cc = nodes - {exclude}, set(), 0
+        for s in ns:
+            if s in sn:
+                continue
+            cc += 1
+            st = [s]
+            while st:
+                v = st.pop()
+                if v in sn:
+                    continue
+                sn.add(v)
+                st.extend((adj[v] & ns) - sn)
+        return cc
+
+    bridges = []
+    for v in sorted(nodes, key=lambda x: -len(adj[x]))[:30]:
+        if n_comps(v) > comps:
+            bridges.append({"author": v, "degree": len(adj[v])})
+    return {"ok": True, "n_authors": n, "n_edges": m, "density": density,
+            "avg_degree": round(2 * m / n, 2) if n else 0,
+            "components": comps, "isolated": sum(1 for v in nodes if not adj[v]),
+            "bridge_authors": bridges[:5]}
+
+
+# ===== D. 研究生/科研人员工具（3）=====
+
+def thesis_defense_qa(topic: str, findings: list = None, weakness: str = "") -> dict[str, Any]:
+    """答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。"""
+    topic = str(topic or "").strip()
+    if not topic:
+        return {"ok": False, "error": "topic 为空"}
+    findings = findings or []
+    weakness = str(weakness or "").strip()
+    cats = {
+        "概念/背景": [f"用一句话说明 {topic} 的核心问题是什么？",
+                     "你的研究与已有工作最本质的区别在哪？",
+                     "这个领域目前最大的未解决问题是什么？"],
+        "方法": ["为什么选择这个方法而不是 X？", "方法的假设是什么？如果不满足会怎样？",
+                 "样本/数据是如何选取的？有无偏差？"],
+        "结果": [f"你的核心发现是{'：' + str(findings[0]) if findings else '什么'}？如何排除其他解释？",
+                 "效应量多大？实际意义是什么？", "结果能否复现？你做了哪些验证？"],
+        "意义": ["这项研究对理论有什么贡献？", "对实践/政策有什么启示？",
+                 "如果只能保留一个结论，是哪个？"],
+        "局限/未来": ["最大的局限是什么？", "下一步会做什么？", "如果重做一次，你会改哪里？"],
+    }
+    if weakness:
+        cats["局限/未来"].insert(0, f"针对「{weakness}」：你如何回应评委对此的质疑？")
+    return {"ok": True, "topic": topic, "questions": cats,
+            "tips": ["每个问题答 1–2 分钟，先结论后理由",
+                     "不会的问题：承认 + 说明会如何查证，不要硬编",
+                     "准备 1 页“贡献卡片”：3 条贡献 + 对应证据"]}
+
+
+def research_journal_prompt(entries: list = None, period: str = "本周") -> dict[str, Any]:
+    """研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。"""
+    period = str(period or "本周")
+    prompts = [
+        f"{period}完成了什么？（列 3 件，含证据：数据/代码/段落）",
+        f"{period}最大的卡点是什么？卡了多久？需要谁/什么资源？",
+        "有什么意外发现或改变了原来的想法？",
+        "下一步最重要的 1 件事是什么？为什么是它？",
+        "有没有可以委托/自动化/放弃的事？",
+    ]
+    summary = None
+    if entries:
+        done = sum(1 for e in entries if str(e.get("status", "")).lower() in ("done", "完成"))
+        summary = {"n_entries": len(entries), "done": done, "open": len(entries) - done}
+    return {"ok": True, "period": period, "prompts": prompts,
+            "entries_summary": summary,
+            "template": "## 研究日志 {date}\n\n### 进展\n- \n### 卡点\n- \n### 想法\n- \n### 下一步\n- "}
+
+
+def lab_meeting_agenda(items: list, minutes: int = 60) -> dict[str, Any]:
+    """组会议程：条目（进度/问题/讨论）→ 按优先级与类型分配时间。"""
+    items = [i for i in (items or []) if str(i.get("title", "")).strip()]
+    if not items:
+        return {"ok": False, "error": "items 为空（[{title, type: progress|problem|discussion, priority}]）"}
+    minutes = max(10, min(int(minutes or 60), 240))
+    weight = {"problem": 3, "discussion": 2, "progress": 1}
+    total_w = sum(weight.get(str(i.get("type", "progress")), 1) * (2 if i.get("priority") == "high" else 1)
+                  for i in items)
+    agenda = []
+    for i in items:
+        t = str(i.get("type", "progress"))
+        w = weight.get(t, 1) * (2 if i.get("priority") == "high" else 1)
+        agenda.append({"title": i["title"], "type": t,
+                       "minutes": max(2, round(minutes * w / total_w))})
+    # 问题优先排前
+    agenda.sort(key=lambda a: {"problem": 0, "discussion": 1, "progress": 2}[a["type"]])
+    return {"ok": True, "total_minutes": minutes, "n_items": len(agenda),
+            "agenda": agenda,
+            "markdown": "\n".join(f"- [{a['minutes']:2d}min] ({a['type']}) {a['title']}" for a in agenda)}
+
+
+# ===== E. 实验设计（2）=====
+
+def factorial_design(factors: dict, randomize: bool = True) -> dict[str, Any]:
+    """析因设计：因素×水平 → 全因子/部分因子运行清单（含随机化顺序、区组建议）。"""
+    import itertools
+    factors = {k: (v if isinstance(v, list) else [v]) for k, v in (factors or {}).items() if v}
+    if not factors:
+        return {"ok": False, "error": "factors 为空（{因素: [水平…]}）"}
+    names = list(factors)
+    full = list(itertools.product(*[factors[k] for k in names]))
+    n = len(full)
+    if n > 256:
+        # 部分因子：取 1/2^(k-4) 分辨率 IV 设计近似（取前 16 组合 + 随机）
+        import random as _r
+        _r.seed(42)
+        design = _r.sample(full, 16)
+        resolution = f"部分因子（{len(names)} 因素 → 16 runs）"
+    else:
+        design = full
+        resolution = f"全因子（{len(names)} 因素 → {n} runs）"
+    runs = [{"run": i + 1, **dict(zip(names, combo))} for i, combo in enumerate(design)]
+    if randomize:
+        import random as _r
+        _r.seed(hash(str(factors)) & 0xFFFF)
+        _r.shuffle(runs)
+        for i, r in enumerate(runs):
+            r["run"] = i + 1
+    # 效应可估：主效应 + 2 因素交互（全因子）
+    interactions = [f"{a}×{b}" for i, a in enumerate(names) for b in names[i + 1:]]
+    return {"ok": True, "design": resolution, "n_runs": len(runs), "runs": runs,
+            "main_effects": names, "two_way_interactions": interactions,
+            "blocks": "建议按天/批次分区组，每区组含全部组合" if n <= 32 else "按区组部分实施",
+            "note": "随机化顺序已生成；运行时记录实际顺序与偏差"}
+
+
+def randomization_check(assignment: dict, baseline: dict = None) -> dict[str, Any]:
+    """随机化平衡检查：分组后各组基线变量是否均衡（标准化均数差 SMD）。"""
+    assignment = {k: v for k, v in (assignment or {}).items()}
+    if len(assignment) < 2:
+        return {"ok": False, "error": "至少 2 组（{组名: [样本id…]}）"}
+    baseline = baseline or {}
+    out = {}
+    n_total = sum(len(v) for v in assignment.values())
+    groups = list(assignment)
+    for var, vals in baseline.items():
+        group_vals = {}
+        for g in groups:
+            ids = assignment[g]
+            group_vals[g] = [float(vals[i]) for i in ids if i in vals]
+        if any(len(v) < 2 for v in group_vals.values()):
+            continue
+        means = {g: _mean(v) for g, v in group_vals.items()}
+        sds = {g: math.sqrt(_var(v)) for g, v in group_vals.items()}
+        smds = {}
+        for i, a in enumerate(groups):
+            for b in groups[i + 1:]:
+                pooled = math.sqrt((sds[a] ** 2 + sds[b] ** 2) / 2)
+                smds[f"{a}~{b}"] = round((means[a] - means[b]) / pooled, 3) if pooled else 0
+        out[var] = {"means": {g: round(m, 3) for g, m in means.items()},
+                    "smd": smds,
+                    "balanced": all(abs(s) < 0.1 for s in smds.values())}
+    imbalance = [v for v, r in out.items() if not r["balanced"]]
+    return {"ok": True, "n": n_total, "groups": {g: len(assignment[g]) for g in groups},
+            "baseline": out,
+            "verdict": "基线均衡（所有 SMD<0.1）" if not imbalance
+            else f"{len(imbalance)} 个变量不均衡：{imbalance}（SMD≥0.1，考虑分层/协变量调整）"}

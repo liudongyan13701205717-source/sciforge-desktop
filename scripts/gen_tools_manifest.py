@@ -103,6 +103,13 @@ GROUPS = [
     ("经费与基金", ("budget_draft", "grant_timeline")),
     ("学术翻译", ("academic_translate_check", "terminology_glossary")),
     ("代码与算法", ("pseudocode_to_text", "complexity_estimate", "algorithm_describe")),
+    ("时间序列", ("acf_pacf", "stationarity_check", "change_point_detect", "seasonal_profile", "forecast_accuracy")),
+    ("空间分析", ("morans_i", "lisa_clusters", "point_pattern_stats")),
+    ("ML可解释性", ("permutation_importance_report", "partial_dependence_shape", "error_analysis_slices")),
+    ("贝叶斯深化", ("beta_binomial_update", "normal_normal_update", "posterior_predictive_normal")),
+    ("生存深化", ("cox_ph_fit", "concordance_index")),
+    ("系统综述", ("risk_of_bias_robin2", "prisma_flow_counts")),
+    ("开放科学", ("preregistration_checklist", "sequential_analysis_check")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

@@ -2806,3 +2806,728 @@ def algorithm_describe(code: str, name: str = "") -> dict[str, Any]:
                 f"通过 {loops} 个循环（最大嵌套 {max_indent_loop} 层"
                 + ("，含递归" if has_recursion else "") + f"），返回 {returns[0][:40] if returns else '结果'}。"),
             "note": "骨架需人工补充不变量与正确性论证"}
+
+
+# ---------- T50 核心轮：时间序列 / 空间分析 / ML 可解释性 / 贝叶斯深化 / 生存深化 / 系统综述 / 开放科学 ----------
+
+# ===== A. 时间序列（5）=====
+
+def _ols2(y: list[float], x1: list[float], x2: list[float]) -> tuple[float, float, float, float]:
+    """二元 OLS（正规方程 + Cramer 求解）：返回 (b0, b1, b2, resid_var)，奇异时退化。"""
+    n = len(y)
+    if n < 4:
+        return 0.0, 0.0, 0.0, 1.0
+    S1, S2 = sum(x1), sum(x2)
+    S11 = sum(a * a for a in x1)
+    S22 = sum(a * a for a in x2)
+    S12 = sum(a * b for a, b in zip(x1, x2))
+    Sy = sum(y)
+    S1y = sum(a * b for a, b in zip(x1, y))
+    S2y = sum(a * b for a, b in zip(x2, y))
+    # 行 [n, S1, S2 | Sy], [S1, S11, S12 | S1y], [S2, S12, S22 | S2y]
+    m = [[n, S1, S2, Sy], [S1, S11, S12, S1y], [S2, S12, S22, S2y]]
+    for col in range(3):
+        piv = max(range(col, 3), key=lambda r: abs(m[r][col]))
+        if abs(m[piv][col]) < 1e-12:
+            return 0.0, 0.0, 0.0, 1.0
+        m[col], m[piv] = m[piv], m[col]
+        inv = 1.0 / m[col][col]
+        for r in range(3):
+            if r != col and m[r][col]:
+                f = m[r][col] * inv
+                for c in range(col, 4):
+                    m[r][c] -= f * m[col][c]
+    b0, b1, b2 = m[0][3] / m[0][0], m[1][3] / m[1][1], m[2][3] / m[2][2]
+    resid = [y[i] - (b0 + b1 * x1[i] + b2 * x2[i]) for i in range(n)]
+    return b0, b1, b2, sum(r * r for r in resid) / max(1, n - 3)
+
+
+def acf_pacf(data: list, max_lag: int = 12) -> dict[str, Any]:
+    """ACF + PACF（Durbin-Levinson 递推）：AR(p) 的 PACF 截尾 / MA(q) 的 ACF 截尾，辅助定阶。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 8:
+        return {"ok": False, "error": "至少 8 个数值观测"}
+    max_lag = max(1, min(int(max_lag or 12), n // 2))
+    mu = _mean(xs)
+    denom = sum((x - mu) ** 2 for x in xs) or 1.0
+    acf = [1.0]
+    for k in range(1, max_lag + 1):
+        num = sum((xs[i] - mu) * (xs[i + k] - mu) for i in range(n - k))
+        acf.append(num / denom)
+    pacf: list[float] = [1.0]
+    phi = [[0.0] * (max_lag + 1) for _ in range(max_lag + 1)]
+    phi[1][1] = acf[1]
+    for k in range(2, max_lag + 1):
+        num = acf[k] - sum(phi[k - 1][j] * acf[k - j] for j in range(1, k))
+        den = 1.0 - sum(phi[k - 1][j] * acf[j] for j in range(1, k))
+        phi[k][k] = num / den if abs(den) > 1e-12 else 0.0
+        for j in range(1, k):
+            phi[k][j] = phi[k - 1][j] - phi[k][k] * phi[k - 1][k - j]
+    for k in range(1, max_lag + 1):
+        pacf.append(phi[k][k])
+    # 简单定阶提示：PACF 最后一个显著（|值|>2/sqrt(n)）的滞后
+    thr = 2.0 / math.sqrt(n)
+    sig_p = [k for k in range(1, max_lag + 1) if abs(pacf[k]) > thr]
+    sig_q = [k for k in range(1, max_lag + 1) if abs(acf[k]) > thr]
+    return {"ok": True, "n": n, "lags": list(range(max_lag + 1)),
+            "acf": [round(a, 4) for a in acf],
+            "pacf": [round(a, 4) for a in pacf],
+            "conf": round(thr, 4),
+            "ar_hint": f"AR({max(sig_p)})" if sig_p else "无明显 AR 项",
+            "ma_hint": f"MA({max(sig_q)})" if sig_q else "无明显 MA 项",
+            "note": "PACF 截尾→AR；ACF 截尾→MA；两者拖尾→ARMA"}
+
+
+def stationarity_check(data: list) -> dict[str, Any]:
+    """平稳性检验（ADF 简化版）：Δy 对 y_{t-1} 与趋势回归，给 t 统计量与结论。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    if len(xs) < 10:
+        return {"ok": False, "error": "至少 10 个数值观测"}
+    dy = [xs[i] - xs[i - 1] for i in range(1, len(xs))]
+    lag = xs[:-1]
+    t_idx = list(range(1, len(xs)))
+    b0, b1, b2, s2 = _ols2(dy, lag, [float(t) for t in t_idx])
+    if b0 == 0.0 and b1 == 0.0 and b2 == 0.0:
+        # 截距与趋势共线（如等差序列）→ 退化为无趋势 ADF
+        n0 = len(dy)
+        ml, mdy = _mean(lag), _mean(dy)
+        den = sum((a - ml) ** 2 for a in lag) or 1.0
+        b1 = sum((a - ml) * (d - mdy) for a, d in zip(lag, dy)) / den
+        resid = [d - (mdy + b1 * (a - ml)) for a, d in zip(lag, dy)]
+        s2 = sum(r * r for r in resid) / max(1, n0 - 2)
+        b0 = mdy - b1 * ml
+        b2 = 0.0
+    if b1 == 0.0 and b2 == 0.0 and b0 == 0.0:
+        return {"ok": False, "error": "回归奇异（序列可能恒定）"}
+    n = len(dy)
+    # t 统计量（粗略 se，仅用于方向性判断）
+    s1 = sum(lag); s11 = sum(a * a for a in lag)
+    se = math.sqrt(s2 / (s11 - s1 * s1 / n)) if s2 > 0 else 1e-9
+    t_stat = b1 / se if se else 0.0
+    # ADF 5%/10% 临界值（MacKinnon 近似，与样本量无关的粗值）
+    verdict = "平稳（拒绝单位根）" if t_stat < -2.86 else "可能非平稳（不拒绝单位根）" if t_stat > -2.57 else "边缘（10% 水平可拒绝）"
+    return {"ok": True, "n": n, "adf_t": round(t_stat, 3),
+            "crit_5pct": -2.86, "crit_10pct": -2.57,
+            "verdict": verdict,
+            "advice": "非平稳 → 差分（d=1 后复检）；趋势明显 → 先去趋势"}
+
+
+def change_point_detect(data: list, min_seg: int = 5) -> dict[str, Any]:
+    """变点检测（均值二元分割，单变点）：给最优分割点、两侧均值与差异量。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    n = len(xs)
+    if n < 2 * max(3, min_seg):
+        return {"ok": False, "error": f"至少 {2 * max(3, min_seg)} 个观测"}
+    total = sum(xs)
+    best_t, best_stat = -1, -1.0
+    for t in range(min_seg, n - min_seg):
+        left, right = xs[:t], xs[t:]
+        lm, rm = sum(left) / t, sum(right) / (n - t)
+        stat = t * (lm - total / n) ** 2 + (n - t) * (rm - total / n) ** 2
+        if stat > best_stat:
+            best_stat, best_t = stat, t
+    lm, rm = sum(xs[:best_t]) / best_t, sum(xs[best_t:]) / (n - best_t)
+    var_all = sum((x - _mean(xs)) ** 2 for x in xs) / max(1, n - 1)
+    sn = math.sqrt(2 * best_stat / (var_all * n)) if var_all > 0 else 0.0
+    return {"ok": True, "n": n, "index": best_t,
+            "mean_before": round(lm, 4), "mean_after": round(rm, 4),
+            "shift": round(rm - lm, 4), "statistic": round(sn, 3),
+            "verdict": "明显结构变化" if sn > 1.36 else "可疑变化" if sn > 1.0 else "无强证据",
+            "note": "单变点 CUSUM 型统计量；>1.36≈5% 显著。多变点请递归分段"}
+
+
+def seasonal_profile(data: list, period: int = 12) -> dict[str, Any]:
+    """季节性剖析：按周期位置取均值/季节指数，识别季节模式强度。"""
+    xs = [float(x) for x in (data or []) if isinstance(x, (int, float))]
+    period = max(2, min(int(period or 12), 52))
+    if len(xs) < 2 * period:
+        return {"ok": False, "error": f"至少 {2 * period} 个观测（2 个完整周期）"}
+    grand = _mean(xs)
+    n = len(xs)
+    buckets: dict[int, list[float]] = defaultdict(list)
+    for i, x in enumerate(xs):
+        buckets[i % period].append(x)
+    means = {k: sum(v) / len(v) for k, v in buckets.items()}
+    indices = {k: round(100.0 * m / grand, 1) for k, m in means.items() if grand} if grand else {}
+    peak = max(means, key=means.get)
+    trough = min(means, key=means.get)
+    between = sum((m - grand) ** 2 for m in means.values()) / period
+    total_var = sum((x - grand) ** 2 for x in xs) / len(xs)
+    strength = round(between / total_var, 3) if total_var else 0.0
+    return {"ok": True, "n": n, "period": period,
+            "seasonal_indices": indices,
+            "peak_position": peak, "trough_position": trough,
+            "strength": strength,
+            "verdict": "季节性强" if strength > 0.4 else "中等季节性" if strength > 0.15 else "季节性弱",
+            "note": "季节指数 = 各位置均值/总均值 ×100；>0.4 的强度建议做季节调整"}
+
+
+def forecast_accuracy(actual: list, forecast: list) -> dict[str, Any]:
+    """预测精度：MAE/RMSE/MAPE/sMAPE + 方向命中率，横向对比基线用。"""
+    a = [float(x) for x in (actual or []) if isinstance(x, (int, float))]
+    f = [float(x) for x in (forecast or []) if isinstance(x, (int, float))]
+    if not a or len(a) != len(f):
+        return {"ok": False, "error": "actual 与 forecast 等长且非空"}
+    n = len(a)
+    errs = [a[i] - f[i] for i in range(n)]
+    mae = sum(abs(e) for e in errs) / n
+    rmse = math.sqrt(sum(e * e for e in errs) / n)
+    nz = [(a[i], f[i]) for i in range(n) if abs(a[i]) > 1e-12]
+    mape = sum(abs((x - y) / x) for x, y in nz) / len(nz) * 100 if nz else None
+    denom = sum(abs(a[i]) + abs(f[i]) for i in range(n)) or 1.0
+    smape = sum(abs(errs[i]) * 2 / (abs(a[i]) + abs(f[i]) + 1e-12) for i in range(n)) / n * 100
+    # 方向命中（相邻变化方向）
+    dirs = [(a[i] > a[i - 1]) == (f[i] > f[i - 1]) for i in range(1, n) if a[i] != a[i - 1]]
+    hit = sum(dirs) / len(dirs) if dirs else None
+    return {"ok": True, "n": n, "mae": round(mae, 4), "rmse": round(rmse, 4),
+            "mape_pct": round(mape, 2) if mape is not None else None,
+            "smape_pct": round(smape, 2), "directional_acc": round(hit, 3) if hit is not None else None,
+            "note": "报告建议：RMSE 惩罚大误差；MAPE 不适用于接近 0 的值"}
+
+
+# ===== B. 空间分析（3）=====
+
+def _matvec_check(weights: dict) -> tuple[dict, list]:
+    """保留原始 id 类型（str/int 均可），收集全部单元 id。"""
+    ids = set(weights.keys())
+    for v in weights.values():
+        if not isinstance(v, dict):
+            raise ValueError("weights 须为 {id: {邻居id: 权重}}")
+        ids.update(v.keys())
+    w = {i: {j: float(x) for j, x in (nb or {}).items()} for i, nb in weights.items()}
+    return w, sorted(ids, key=str)
+
+
+def morans_i(values: dict, weights: dict) -> dict[str, Any]:
+    """全局 Moran's I：空间自相关（权重矩阵由调用方给定，邻接/距离衰减均可）。"""
+    try:
+        w, ids = _matvec_check(weights)
+    except (ValueError, TypeError):
+        return {"ok": False, "error": "weights {id: {邻居id: 权重}}"}
+    try:
+        vals = {k: float(v) for k, v in (values or {}).items()}
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "values {id: 数值}"}
+    missing = [i for i in ids if i not in vals]
+    if missing:
+        return {"ok": False, "error": f"缺少这些 id 的取值: {list(missing)[:5]}"}
+    n = len(ids)
+    if n < 4:
+        return {"ok": False, "error": "至少 4 个空间单元"}
+    z = {i: vals[i] - _mean([vals[i] for i in ids]) for i in ids}
+    s0 = sum(w[i][j] for i in ids for j in w.get(i, {}))
+    if s0 <= 0:
+        return {"ok": False, "error": "权重矩阵全零"}
+    num = sum(w[i][j] * z[i] * z[j] for i in ids for j in w.get(i, {}))
+    den = sum(v * v for v in z.values())
+    mi = (n / s0) * num / den if den else 0.0
+    # 随机化推断的方差（Cliff-Ord 简化，假设正态）
+    ei = -1.0 / (n - 1)
+    s_2 = sum(sum(w.get(i, {}).values()) ** 2 for i in ids)
+    s1 = 0.5 * sum((w[i][j] + w[j].get(i, 0.0)) ** 2 for i in ids for j in w.get(i, {}))
+    b2 = sum(v ** 4 for v in z.values()) / (den ** 2) if den else 0.0
+    var = ((n * s1 * (n * n - 3 * n + 3) - n * s_2 * (n * n - 3) + 3 * s0 * s0 * b2)
+           - b2 * (n * s1 * (n * n - n) - 2 * n * s_2 + 6 * s0 * s0)) / ((n - 1) * (n - 2) * (n - 3) * s0 * s0) if n > 3 else 1.0
+    zsc = (mi - ei) / math.sqrt(max(var, 1e-12))
+    return {"ok": True, "n": n, "moran_i": round(mi, 4), "expected": round(ei, 4),
+            "z_score": round(zsc, 3),
+            "verdict": "显著正自相关（聚集）" if zsc > 1.96 else "显著负自相关（分散）" if zsc < -1.96 else "无显著空间自相关",
+            "note": "I>0 相邻取值相似（热点/冷点成片）；权重建议行标准化"}
+
+
+def lisa_clusters(values: dict, weights: dict) -> dict[str, Any]:
+    """局部 Moran（LISA）：每个单元的聚集类型（HH/LL/HL/LH）与显著性。"""
+    try:
+        w, ids = _matvec_check(weights)
+    except (ValueError, TypeError):
+        return {"ok": False, "error": "weights {id: {邻居id: 权重}}"}
+    try:
+        vals = {k: float(v) for k, v in (values or {}).items()}
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "values {id: 数值}"}
+    if any(i not in vals for i in ids):
+        return {"ok": False, "error": "values 与 weights 的 id 集不一致"}
+    n = len(ids)
+    if n < 4:
+        return {"ok": False, "error": "至少 4 个空间单元"}
+    mu = _mean([vals[i] for i in ids])
+    sd = math.sqrt(sum((vals[i] - mu) ** 2 for i in ids) / max(1, n - 1)) or 1.0
+    z = {i: (vals[i] - mu) / sd for i in ids}
+    out = []
+    for i in ids:
+        nb = w.get(i, {})
+        sw = sum(nb.values()) or 1.0
+        lag = sum(wt * z[j] for j, wt in nb.items()) / sw
+        li = z[i] * lag
+        # 条件随机化检验：邻居重排近似（粗 p 值，用正态近似）
+        pz = 2 * (1 - 0.5 * (1 + math.erf(abs(li) / max(0.2, math.sqrt(2.0 / max(1, len(nb))))))) if nb else 1.0
+        sig = pz < 0.05
+        if not sig:
+            typ = "不显著"
+        elif z[i] > 0 and lag > 0:
+            typ = "高-高（热点）"
+        elif z[i] < 0 and lag < 0:
+            typ = "低-低（冷点）"
+        elif z[i] > 0:
+            typ = "高-低（异点）"
+        else:
+            typ = "低-高（异点）"
+        out.append({"id": i, "local_i": round(li, 4), "type": typ, "p_approx": round(pz, 4)})
+    counts = Counter(o["type"] for o in out)
+    return {"ok": True, "n": n, "units": out,
+            "hotspots": [o["id"] for o in out if o["type"] == "高-高（热点）"],
+            "coldspots": [o["id"] for o in out if o["type"] == "低-低（冷点）"],
+            "summary": dict(counts),
+            "note": "p 为近似值（条件随机化正态近似），投稿建议用置换法复核（>=999 次）"}
+
+
+def point_pattern_stats(points: list, study_area: float = None) -> dict[str, Any]:
+    """点格局：最近邻指数（Clark-Evans R）判断聚集/均匀/随机。"""
+    pts = [(float(p[0]), float(p[1])) for p in (points or []) if isinstance(p, (list, tuple)) and len(p) >= 2]
+    n = len(pts)
+    if n < 5:
+        return {"ok": False, "error": "至少 5 个 (x,y) 点"}
+    if study_area is None:
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        study_area = (max(xs) - min(xs)) * (max(ys) - min(ys))
+    study_area = float(study_area) if study_area and study_area > 0 else 1.0
+    obs = []
+    for i in range(n):
+        d = min(math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) for j in range(n) if j != i)
+        obs.append(d)
+    r_obs = _mean(obs)
+    density = n / study_area
+    r_exp = 0.5 / math.sqrt(density)
+    R = r_obs / r_exp if r_exp else 0.0
+    se = 0.26136 / math.sqrt(n * density)
+    zsc = (r_obs - r_exp) / se if se else 0.0
+    return {"ok": True, "n": n, "area": round(study_area, 4), "density": round(density, 6),
+            "mean_nn_dist": round(r_obs, 4), "expected_random": round(r_exp, 4),
+            "clark_evans_R": round(R, 4), "z_score": round(zsc, 3),
+            "verdict": "显著聚集" if zsc < -1.96 else "显著均匀/抑制" if zsc > 1.96 else "近似随机（CSR 不拒绝）",
+            "note": "R<1 聚集、>1 均匀；未指定 area 时用点集外接矩形估计，可能低估真实研究区"}
+
+
+# ===== C. ML 可解释性（3）=====
+
+def permutation_importance_report(baseline_score: float, perturbed: dict) -> dict[str, Any]:
+    """置换重要性汇总：基线分数 vs 各特征置换后的分数 → Δ 排名与归一化贡献。"""
+    if not perturbed or not isinstance(perturbed, dict):
+        return {"ok": False, "error": "perturbed {特征名: 置换后分数}"}
+    rows = []
+    for feat, sc in perturbed.items():
+        try:
+            drop = float(baseline_score) - float(sc)
+        except (TypeError, ValueError):
+            continue
+        rows.append({"feature": str(feat), "drop": round(drop, 6),
+                     "score_perturbed": round(float(sc), 6)})
+    rows.sort(key=lambda r: -r["drop"])
+    total = sum(max(r["drop"], 0.0) for r in rows)
+    for r in rows:
+        r["share_pct"] = round(100.0 * r["drop"] / total, 1) if total > 0 else 0.0
+    return {"ok": True, "baseline_score": round(float(baseline_score), 6),
+            "n_features": len(rows), "ranking": rows,
+            "top3": [r["feature"] for r in rows[:3]],
+            "negative_drop": [r["feature"] for r in rows if r["drop"] <= 0],
+            "note": "负 drop（置换后更好）提示该特征可能无益或过拟合；多次置换取均值±SD更稳"}
+
+
+def partial_dependence_shape(grid: list, predictions: list, feature: str = "") -> dict[str, Any]:
+    """部分依赖曲线形态：单调/平台/阈值/U 型识别 + 一句话解释骨架。"""
+    g = [float(x) for x in (grid or []) if isinstance(x, (int, float))]
+    p = [float(x) for x in (predictions or []) if isinstance(x, (int, float))]
+    if len(g) < 3 or len(g) != len(p):
+        return {"ok": False, "error": "grid 与 predictions 等长且 >=3 个点"}
+    pairs = sorted(zip(g, p))
+    gs = [a for a, _ in pairs]
+    ps = [b for _, b in pairs]
+    diffs = [ps[i + 1] - ps[i] for i in range(len(ps) - 1)]
+    rng = max(ps) - min(ps)
+    tol = max(abs(rng) * 0.02, 1e-12)
+    sig = [d for d in diffs if abs(d) > tol]
+    flats = sum(1 for d in diffs if abs(d) <= tol)
+    turns = sum(1 for i in range(len(sig) - 1) if sig[i] * sig[i + 1] < 0)
+    if not sig:
+        shape = "平台型"
+        expl = f"{feature or '该特征'} 在此区间对预测几乎无影响"
+    elif turns == 0 and all(s > 0 for s in sig):
+        if flats >= len(diffs) // 2 and len(sig) <= 2:
+            shape = "阈值/台阶型"
+            expl = f"{feature or '该特征'} 大段平坦后抬升，跳变点约在 {gs[flats + 1]:.4g} 附近"
+        else:
+            shape = "单调递增"
+            expl = f"{feature or '该特征'} 增大时预测升高，关系单调"
+    elif turns == 0:
+        if flats >= len(diffs) // 2 and len(sig) <= 2:
+            shape = "阈值/台阶型"
+            expl = f"{feature or '该特征'} 大段平坦后下降，跳变点约在 {gs[flats + 1]:.4g} 附近"
+        else:
+            shape = "单调递减"
+            expl = f"{feature or '该特征'} 增大时预测降低，关系单调"
+    elif turns == 1:
+        k = next(i for i in range(len(sig) - 1) if sig[i] * sig[i + 1] < 0)
+        shape = "阈值型"
+        expl = f"方向在 {gs[diffs.index(sig[k]) + 1]:.4g} 附近翻转"
+    else:
+        shape = "U 型/非线性"
+        expl = f"{feature or '该特征'} 与预测呈非线性关系（{turns} 次方向变化）"
+    return {"ok": True, "feature": feature, "n_points": len(g),
+            "range": [gs[0], gs[-1]], "response_range": [round(min(ps), 6), round(max(ps), 6)],
+            "shape": shape, "explanation": expl,
+            "note": "解释句可直接入论文：'The effect of X on Y was <shape>'"}
+
+
+def error_analysis_slices(examples: list) -> dict[str, Any]:
+    """分片错误分析：按 slice 分组算准确率，找最差分片（公平性/鲁棒性体检）。"""
+    ex = [e for e in (examples or []) if isinstance(e, dict) and "slice" in e and "correct" in e]
+    if not ex:
+        return {"ok": False, "error": "examples [{slice, correct: bool, note?}]"}
+    groups: dict[str, list[bool]] = defaultdict(list)
+    for e in ex:
+        groups[str(e["slice"])].append(bool(e["correct"]))
+    rows = []
+    for s, cs in groups.items():
+        rows.append({"slice": s, "n": len(cs), "acc": round(sum(cs) / len(cs), 4)})
+    rows.sort(key=lambda r: r["acc"])
+    worst = rows[:3]
+    overall = sum(len(g) for g in groups.values())
+    acc_all = sum(sum(g) for g in groups.values()) / overall
+    gap = rows[-1]["acc"] - rows[0]["acc"] if len(rows) > 1 else 0.0
+    return {"ok": True, "overall_acc": round(acc_all, 4), "n_slices": len(rows),
+            "slices": sorted(rows, key=lambda r: -r["acc"]),
+            "worst_slices": worst,
+            "acc_gap": round(gap, 4),
+            "verdict": "分片间差距大（建议检查公平性/数据覆盖）" if gap > 0.15 else "分片表现均衡",
+            "note": "论文报告：总体准确率之外必须给最差分片；gap>15% 常是审稿关注点"}
+
+
+# ===== D. 贝叶斯深化（3）=====
+
+def _beta_pdf_grid(a: float, b: float, n: int = 400) -> tuple[list[float], list[float]]:
+    """Beta 密度网格 + 数值 CDF 分位（免 scipy）。"""
+    lo, hi = 1e-6, 1 - 1e-6
+    xs = [lo + (hi - lo) * i / (n - 1) for i in range(n)]
+    lg = math.lgamma
+    c = lg(a + b) - lg(a) - lg(b)
+    pdf = [math.exp(c + (a - 1) * math.log(x) + (b - 1) * math.log(1 - x)) for x in xs]
+    return xs, pdf
+
+
+def _beta_quantile(a: float, b: float, q: float) -> float:
+    xs, pdf = _beta_pdf_grid(a, b)
+    total = sum(pdf) or 1.0
+    acc = 0.0
+    for x, f in zip(xs, pdf):
+        acc += f / total
+        if acc >= q:
+            return x
+    return 1 - 1e-6
+
+
+def beta_binomial_update(prior_alpha: float, prior_beta: float,
+                         successes: int, trials: int) -> dict[str, Any]:
+    """Beta-二项共轭更新：先验 (α,β) + 成功 s/n → 后验、均值、95% 可信区间。"""
+    a0, b0 = float(prior_alpha or 0), float(prior_beta or 0)
+    s, n = int(successes or 0), int(trials or 0)
+    if a0 <= 0 or b0 <= 0:
+        return {"ok": False, "error": "prior_alpha/prior_beta 须为正（无先验用 1,1 均匀）"}
+    if n < 0 or s < 0 or s > n:
+        return {"ok": False, "error": "0 <= successes <= trials"}
+    a1, b1 = a0 + s, b0 + n - s
+    post_mean = a1 / (a1 + b1)
+    return {"ok": True, "prior": [round(a0, 4), round(b0, 4)], "data": {"successes": s, "trials": n},
+            "posterior": [round(a1, 4), round(b1, 4)],
+            "posterior_mean": round(post_mean, 4),
+            "ci95": [round(_beta_quantile(a1, b1, 0.025), 4), round(_beta_quantile(a1, b1, 0.975), 4)],
+            "prior_mean": round(a0 / (a0 + b0), 4),
+            "shrinkage": "数据越少越向先验收缩（n 小时后验贴近 prior_mean）",
+            "note": "链式更新：把 posterior 作为下一批数据的 prior 即可顺序累积证据"}
+
+
+def normal_normal_update(prior_mean: float, prior_sd: float,
+                         data_mean: float, data_sd: float, n: int) -> dict[str, Any]:
+    """正态-正态共轭更新：已知方差的均值推断，闭式后验 + 预测区间。"""
+    m0, s0 = float(prior_mean or 0), float(prior_sd or 0)
+    xm, xsd, n = float(data_mean or 0), float(data_sd or 0), int(n or 0)
+    if s0 <= 0 or n <= 0:
+        return {"ok": False, "error": "prior_sd>0 且 n>0"}
+    se = xsd / math.sqrt(n) if xsd > 0 else 1e9
+    prec0, prec1 = 1.0 / s0 ** 2, (1.0 / se ** 2 if se and se < 1e8 else 0.0)
+    post_prec = prec0 + prec1
+    post_mean = (m0 * prec0 + xm * prec1) / post_prec
+    post_sd = 1.0 / math.sqrt(post_prec)
+    z = 1.959963985
+    return {"ok": True, "n": n,
+            "prior": {"mean": round(m0, 4), "sd": round(s0, 4)},
+            "data": {"mean": round(xm, 4), "sd": round(xsd, 4)},
+            "posterior": {"mean": round(post_mean, 4), "sd": round(post_sd, 4)},
+            "ci95": [round(post_mean - z * post_sd, 4), round(post_mean + z * post_sd, 4)],
+            "posterior_shrinks": round(post_sd < s0, 0) == 1,
+            "note": "后验精度=先验精度+数据精度；数据噪声大（se 大）时后验贴近先验"}
+
+
+def posterior_predictive_normal(post_mean: float, post_sd: float,
+                                sigma: float, n_future: int = 1) -> dict[str, Any]:
+    """后验预测分布：新数据的均值/区间（考虑参数不确定 + 残差噪声）。"""
+    m, ps, sg = float(post_mean or 0), float(post_sd or 0), float(sigma or 0)
+    k = max(1, int(n_future or 1))
+    if ps < 0 or sg < 0:
+        return {"ok": False, "error": "sd 非负"}
+    pred_sd = math.sqrt(ps ** 2 + sg ** 2 / k)
+    z = 1.959963985
+    return {"ok": True, "n_future": k,
+            "pred_mean": round(m, 4), "pred_sd": round(pred_sd, 4),
+            "interval95": [round(m - z * pred_sd, 4), round(m + z * pred_sd, 4)],
+            "components": {"param_uncertainty": round(ps, 4), "noise_per_k": round(sg / math.sqrt(k), 4)},
+            "note": "k 增大时噪声项缩小但参数不确定不消失——多步预测变宽主要来自参数项"}
+
+
+# ===== E. 生存分析深化（2）=====
+
+def _hazard_grad_hess(beta: list[float], covs: list[list[float]],
+                      times: list[float], events: list[bool]) -> tuple[list[float], list[list[float]]]:
+    """Cox Breslow 偏似然的梯度与 Hessian（数值稳定实现）。"""
+    p = len(beta)
+    exp_eta = [math.exp(min(sum(b * x for b, x in zip(beta, row)), 700.0)) for row in covs]
+    n = len(covs)
+    order = sorted(range(n), key=lambda i: -times[i])  # 从大到小
+    grad = [0.0] * p
+    hess = [[0.0] * p for _ in range(p)]
+    s0 = s1 = None
+    s1 = [0.0] * p
+    s2 = [[0.0] * p for _ in range(p)]
+    for idx in order:
+        row = covs[idx]
+        e = exp_eta[idx]
+        for a in range(p):
+            s1[a] += e * row[a]
+            for b in range(p):
+                s2[a][b] += e * row[a] * row[b]
+        s0_local = (s0 or 0.0) + e
+        s0 = s0_local
+        if events[idx]:
+            for a in range(p):
+                grad[a] += row[a] - s1[a] / s0_local
+                for b in range(p):
+                    hess[a][b] -= s2[a][b] / s0_local - (s1[a] / s0_local) * (s1[b] / s0_local)
+    return grad, hess
+
+
+def cox_ph_fit(data: list, max_iter: int = 50) -> dict[str, Any]:
+    """Cox 比例风险（Breslow，Newton-Raphson）：HR、se、z、p（正态近似）。"""
+    rows = [r for r in (data or []) if isinstance(r, dict)
+            and "time" in r and "event" in r
+            and isinstance(r.get("covariates"), dict)]
+    if len(rows) < 10:
+        return {"ok": False, "error": "至少 10 行 {time, event: 0|1, covariates: {名: 值}}"}
+    names = sorted({k for r in rows for k in r["covariates"]})
+    if not names:
+        return {"ok": False, "error": "covariates 为空"}
+    times = [float(r["time"]) for r in rows]
+    events = [bool(r["event"]) for r in rows]
+    covs = [[float(r["covariates"].get(nm, 0.0)) for nm in names] for r in rows]
+    # 标准化协变量（改善收敛）
+    means = [_mean([covs[i][j] for i in range(len(rows))]) for j in range(len(names))]
+    sds = [math.sqrt(sum((covs[i][j] - means[j]) ** 2 for i in range(len(rows))) / max(1, len(rows) - 1)) or 1.0
+           for j in range(len(names))]
+    Z = [[(covs[i][j] - means[j]) / sds[j] for j in range(len(names))] for i in range(len(rows))]
+    p = len(names)
+    beta = [0.0] * p
+    for it in range(max_iter):
+        grad, hess = _hazard_grad_hess(beta, Z, times, events)
+        if max(abs(g) for g in grad) < 1e-8:
+            break
+        # 解 H d = -g（高斯消元）
+        m = [hess[r][:] + [-grad[r]] for r in range(p)]
+        for col in range(p):
+            piv = max(range(col, p), key=lambda r: abs(m[r][col]))
+            if abs(m[piv][col]) < 1e-14:
+                break
+            m[col], m[piv] = m[piv], m[col]
+            inv = 1.0 / m[col][col]
+            for r in range(p):
+                if r != col and m[r][col]:
+                    f = m[r][col] * inv
+                    for c in range(col, p + 1):
+                        m[r][c] -= f * m[col][c]
+        step = [m[r][p] / m[r][r] if abs(m[r][r]) > 1e-14 else 0.0 for r in range(p)]
+        # 步长减半防发散
+        while max(abs(s) for s in step) > 2.0:
+            step = [s / 2 for s in step]
+        beta = [b + s for b, s in zip(beta, step)]
+    _, hess = _hazard_grad_hess(beta, Z, times, events)
+    var_b = []
+    for j in range(p):
+        det_ok = abs(hess[j][j]) > 1e-14
+        var_b.append(-1.0 / hess[j][j] if det_ok else float("nan"))
+    out = []
+    for j, nm in enumerate(names):
+        se = math.sqrt(var_b[j]) if var_b[j] == var_b[j] and var_b[j] > 0 else float("nan")
+        zb = beta[j] / se if se == se else 0.0
+        pv = math.erfc(abs(zb) / math.sqrt(2))
+        out.append({"covariate": nm, "coef": round(beta[j], 4),
+                    "hr": round(math.exp(beta[j]), 4) if abs(beta[j]) < 700 else float("inf"),
+                    "se": round(se, 4) if se == se else None,
+                    "z": round(zb, 3), "p": round(max(pv, 1e-16), 6),
+                    "hr_ci95": [round(math.exp(beta[j] - 1.96 * se), 4) if se == se else None,
+                                round(math.exp(beta[j] + 1.96 * se), 4) if se == se else None]})
+    nevents = sum(events)
+    ll = None
+    return {"ok": True, "n": len(rows), "n_events": nevents, "iterations": it + 1,
+            "coefficients": out,
+            "note": "系数为标准化尺度（HR 对应 1 个 SD 变化）；C-index 用 concordance_index 工具评估"}
+
+
+def concordance_index(risk_scores: list, times: list, events: list) -> dict[str, Any]:
+    """Harrell's C-index：风险分与生存时间的一致性（事件对比较）。"""
+    rs = [float(x) for x in (risk_scores or [])]
+    ts = [float(x) for x in (times or [])]
+    ev = [bool(x) for x in (events or [])]
+    if not (len(rs) == len(ts) == len(ev)) or len(rs) < 5:
+        return {"ok": False, "error": "risk_scores/times/events 等长且 >=5"}
+    n = len(rs)
+    conc = disc = tied = 0
+    for i in range(n):
+        if not ev[i]:
+            continue
+        for j in range(n):
+            if i == j or ts[j] <= ts[i]:
+                continue
+            if ev[j] and ts[j] == ts[i]:
+                continue
+            if rs[i] > rs[j]:
+                conc += 1
+            elif rs[i] < rs[j]:
+                disc += 1
+            else:
+                tied += 1
+    total = conc + disc + tied
+    if total == 0:
+        return {"ok": False, "error": "无可比较的事件对（时间需有区分度）"}
+    c = (conc + 0.5 * tied) / total
+    se = math.sqrt((conc + 0.25 * tied) / total * (1 - c) * (1 - c) / total) if total else 0.0
+    return {"ok": True, "n": n, "n_pairs": total,
+            "c_index": round(c, 4), "se": round(se, 5),
+            "verdict": "接近随机（0.5）" if c < 0.58 else "弱判别" if c < 0.65 else "可接受" if c < 0.75 else "良好" if c < 0.85 else "优秀",
+            "note": "C=0.5 无判别力；比 AUC 更适合删失数据；报告时附对数"}
+
+
+# ===== F. 系统综述（2）=====
+
+_ROB2_DOMAINS = ["随机化过程", "偏离干预", "结局数据缺失", "结局测量", "结果选择性报告"]
+
+
+def risk_of_bias_robin2(domains: dict, overall_override: str = "") -> dict[str, Any]:
+    """RoB 2 偏倚风险：五域判定（low/some/high）→ 总体判定（算法与人工复核）。"""
+    d = {k: str(v).lower() for k, v in (domains or {}).items()}
+    levels = {"low": "低", "some": "部分", "high": "高"}
+    got = {}
+    for i, dom in enumerate(_ROB2_DOMAINS):
+        key = [k for k in d if k.startswith(dom[:2]) or k == str(i + 1) or k == dom]
+        got[dom] = levels.get(d[key[0]] if key else "", None)
+    if any(v is None for v in got.values()):
+        return {"ok": False, "error": f"五域各给 low/some/high：{list(_ROB2_DOMAINS)}"}
+    vals = list(got.values())
+    if "高" in vals:
+        overall = "高偏倚风险"
+    elif "部分" in vals:
+        overall = "存在一些顾虑"
+    else:
+        overall = "低偏倚风险"
+    if overall_override:
+        overall = f"{overall}（人工复核改为：{overall_override}）"
+    return {"ok": True, "domains": {k: v for k, v in got.items()},
+            "overall": overall,
+            "worst_domains": [k for k, v in got.items() if v == "高"] or [k for k, v in got.items() if v == "部分"],
+            "note": "RoB 2 官方算法：任一域高→总体高；无高但有 some concerns→一些顾虑； signalling 问题见 Cochrane 手册"}
+
+
+def prisma_flow_counts(records_identified: int, duplicates_removed: int,
+                       screened: int, excluded_at_screen: int,
+                       fulltext_assessed: int, excluded_at_fulltext: int,
+                       studies_included: int) -> dict[str, Any]:
+    """PRISMA 2020 流程图计数：逐级核对 + 漏斗流失率。"""
+    vals = [records_identified, duplicates_removed, screened, excluded_at_screen,
+            fulltext_assessed, excluded_at_fulltext, studies_included]
+    if any(v < 0 for v in vals):
+        return {"ok": False, "error": "计数均非负"}
+    problems = []
+    after_dedup = records_identified - duplicates_removed
+    if after_dedup != screened:
+        problems.append(f"去重后 {after_dedup} ≠ 进入筛选 {screened}")
+    if screened - excluded_at_screen != fulltext_assessed:
+        problems.append(f"筛选通过 {screened - excluded_at_screen} ≠ 全文评估 {fulltext_assessed}")
+    if fulltext_assessed - excluded_at_fulltext != studies_included:
+        problems.append(f"全文通过 {fulltext_assessed - excluded_at_fulltext} ≠ 纳入 {studies_included}")
+    stages = [
+        {"stage": "记录识别", "n": records_identified},
+        {"stage": "去重移除", "n": duplicates_removed},
+        {"stage": "标题/摘要筛选", "n": screened},
+        {"stage": "筛选排除", "n": excluded_at_screen},
+        {"stage": "全文评估", "n": fulltext_assessed},
+        {"stage": "全文排除", "n": excluded_at_fulltext},
+        {"stage": "纳入研究", "n": studies_included},
+    ]
+    dedup_rate = round(100.0 * duplicates_removed / records_identified, 1) if records_identified else 0
+    yield_rate = round(100.0 * studies_included / records_identified, 2) if records_identified else 0
+    return {"ok": True, "flow": stages, "consistency_problems": problems,
+            "dedup_rate_pct": dedup_rate, "yield_rate_pct": yield_rate,
+            "verdict": "各级计数自洽" if not problems else f"{len(problems)} 处不一致",
+            "note": "PRISMA 2020 要求报告数据库与其他来源分别计数；此处合并口径"}
+
+
+# ===== G. 开放科学（2）=====
+
+def preregistration_checklist(registration: dict) -> dict[str, Any]:
+    """预注册完整性清单：OSF/AsPredicted 风格，逐项核对并给缺失项。"""
+    r = registration or {}
+    items = [
+        ("研究问题与假设（有方向性）", bool(r.get("hypotheses"))),
+        ("主要结局指标（单一定义）", bool(r.get("primary_outcome"))),
+        ("次要结局指标", bool(r.get("secondary_outcomes"))),
+        ("样本量与功效分析依据", bool(r.get("sample_size") and r.get("power_analysis"))),
+        ("停止规则（数据采集终止条件）", bool(r.get("stopping_rule"))),
+        ("统计分析计划（含模型与检验）", bool(r.get("analysis_plan"))),
+        ("排除标准（提前定义）", bool(r.get("exclusion_criteria"))),
+        ("随机化/分组方案", bool(r.get("randomization"))),
+        ("盲法安排（如适用）", bool(r.get("blinding"))),
+        ("数据与代码共享计划", bool(r.get("data_sharing"))),
+        ("注册时间戳在数据采集之前", bool(r.get("registered_before_data"))),
+    ]
+    done = [n for n, ok in items if ok]
+    missing = [n for n, ok in items if not ok]
+    score = round(100.0 * len(done) / len(items))
+    return {"ok": True, "score": score, "done": done, "missing": missing,
+            "verdict": "预注册完整" if score >= 90 else "基本完整" if score >= 70 else "预注册不完整",
+            "priority": missing[:3],
+            "note": "最重要：registered_before_data——注册晚于数据采集会被视为追溯性预注册"}
+
+
+_POCOCK_Z = {1: 2.79, 2: 2.29, 3: 2.15, 4: 2.05, 5: 1.98}
+_OBF_Z = {1: 2.80, 2: 2.18, 3: 2.00, 4: 1.90, 5: 1.85}
+
+
+def sequential_analysis_check(n_looks: int, spending: str = "obrien-fleming") -> dict[str, Any]:
+    """成组序贯设计：期中分析次数 → 各次分析的 Z 边界（α 消耗，Pocock/OBF 近似表）。"""
+    k = int(n_looks or 0)
+    if k < 1 or k > 5:
+        return {"ok": False, "error": "支持 1-5 次分析"}
+    spending = str(spending or "obrien-fleming").lower()
+    table = _OBF_Z if spending.startswith(("ob", "o'b", "fleming")) else _POCOCK_Z
+    if k not in table:
+        return {"ok": False, "error": "支持 1-5 次分析"}
+    # 信息分数比例（等间距）
+    fracs = [(i + 1) / k for i in range(k)]
+    bounds = [table[k]] * k if spending.startswith("poc") else \
+             [round(table[1] / math.sqrt(max(f, 1e-9)), 2) if i < k - 1 else round(table[1] / math.sqrt(1.0), 2) for i, f in enumerate(fracs)]
+    # OBF 边界 ~ Z / sqrt(t)
+    if not spending.startswith("poc"):
+        bounds = [round(table[1] / math.sqrt(f), 2) for f in fracs]
+    return {"ok": True, "n_looks": k, "spending": spending,
+            "information_fractions": [round(f, 3) for f in fracs],
+            "z_bounds": bounds,
+            "final_alpha_note": "α 消耗使最终检验边界 >1.96；最终显著须过最后边界",
+            "advice": "OBF：早期严格后期宽松（适合主要结局）；Pocock：各次一致（适合期中叫停省资源）",
+            "note": "边界为经典近似值；精确边界用 gsDesign/RPACT 复核，样本量膨胀约按表估算"}

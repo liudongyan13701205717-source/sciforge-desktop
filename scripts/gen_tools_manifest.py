@@ -98,6 +98,11 @@ GROUPS = [
     ("ML 实验评估", ("classification_report", "cross_validation_scores", "learning_curve_data", "ablation_summary")),
     ("稳健性分析", ("bootstrap_ci", "permutation_test", "sensitivity_analysis")),
     ("数据清洗", ("outlier_detect", "missing_data_plan", "data_normalization")),
+    ("可复现性", ("reproducibility_checklist", "environment_lock_summary", "seed_strategy", "notebook_cleanup_guide")),
+    ("研究伦理", ("ethics_checklist", "consent_form_draft", "ai_use_disclosure")),
+    ("经费与基金", ("budget_draft", "grant_timeline")),
+    ("学术翻译", ("academic_translate_check", "terminology_glossary")),
+    ("代码与算法", ("pseudocode_to_text", "complexity_estimate", "algorithm_describe")),
     ("写作质检", ("keyword_extract", "readability", "citation_density", "corpus_stats",
                 "pdf_sections")),
 ]

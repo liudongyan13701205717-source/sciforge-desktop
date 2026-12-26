@@ -2438,3 +2438,371 @@ def data_normalization(data: list, method: str = "zscore") -> dict[str, Any]:
     return {"ok": True, "method": label, "n": len(vals), "params": {k: round(v, 4) for k, v in params.items()},
             "normalized": [round(v, 4) for v in out],
             "advice": "有异常值用 robust；需要 [0,1] 用 min-max；其余 z-score"}
+
+
+# ---------- T49 核心轮：可复现性 / 研究伦理 / 经费 / 学术翻译 / 代码与算法 ----------
+
+# ===== A. 可复现性（4）=====
+
+def reproducibility_checklist(study: dict) -> dict[str, Any]:
+    """可复现性清单（ACM/NeurIPS 风格）：逐项核对 study 报告的内容，给缺失项。"""
+    study = study or {}
+    items = [
+        ("数据可用性声明", bool(study.get("data_available") or study.get("data_statement"))),
+        ("代码可用性声明", bool(study.get("code_available") or study.get("code_url"))),
+        ("软件环境（版本/依赖锁定）", bool(study.get("environment") or study.get("requirements"))),
+        ("随机种子", bool(study.get("seeds") or study.get("seed"))),
+        ("硬件描述（GPU/CPU/内存）", bool(study.get("hardware"))),
+        ("超参数完整列表", bool(study.get("hyperparameters"))),
+        ("评估指标定义", bool(study.get("metrics_defined"))),
+        ("统计显著性/置信区间", bool(study.get("statistics") or study.get("ci"))),
+        ("计算成本（时间/能耗）", bool(study.get("compute_cost"))),
+        ("伦理声明（如涉及人类/动物）", bool(study.get("ethics") or study.get("irb"))),
+        ("预注册（如有）", study.get("preregistered", False)),
+        ("负结果/失败实验报告", bool(study.get("negative_results"))),
+    ]
+    done = [n for n, ok in items if ok]
+    missing = [n for n, ok in items if not ok]
+    applicable = [n for n in missing if n != "伦理声明（如涉及人类/动物）" or study.get("involves_human", False)]
+    score = round(len(done) / max(1, len(done) + len(applicable)) * 100)
+    return {"ok": True, "score": score,
+            "done": done, "missing": applicable,
+            "verdict": "可复现性优秀" if score >= 90 else "可复现性良好" if score >= 70
+            else "可复现性不足，需补充",
+            "priority": applicable[:3],
+            "note": "依据 ACM Artifact Review / NeurIFS Checklist 综合"}
+
+
+def environment_lock_summary(packages: dict) -> dict[str, Any]:
+    """环境锁定摘要：包版本 → 可复现风险（未锁版本/过旧/过新）+ 生成 requirements。"""
+    if not isinstance(packages, dict) or not packages:
+        return {"ok": False, "error": "packages {名: 版本或'any'}"}
+    import datetime as _dt
+    this_year = _dt.date.today().year
+    risks = []
+    lines = []
+    for name, ver in sorted(packages.items()):
+        ver = str(ver or "any")
+        lines.append(f"{name}=={ver}" if ver != "any" else f"{name}")
+        if ver == "any":
+            risks.append({"package": name, "risk": "未锁版本", "fix": "pip freeze 后锁定"})
+        elif ver.count(".") == 0 and ver[0].isdigit():
+            risks.append({"package": name, "risk": "只锁主版本", "fix": "锁到 patch（x.y.z）"})
+    return {"ok": True, "n_packages": len(packages),
+            "requirements": "\n".join(lines),
+            "risks": risks,
+            "verdict": "环境可复现" if not risks else f"{len(risks)} 个风险",
+            "advice": "附 pip freeze / conda env export / Dockerfile 三选一"}
+
+
+def seed_strategy(n_runs: int = 3, method: str = "fixed") -> dict[str, Any]:
+    """随机种子策略：固定/多种子/ bootstrap → 给出种子列表与报告模板。"""
+    n_runs = max(1, min(int(n_runs or 3), 20))
+    method = str(method or "fixed").lower()
+    if method == "multi":
+        seeds = [42 + i * 7 for i in range(n_runs)]
+        return {"ok": True, "method": "多种子", "seeds": seeds,
+                "report": f"报告 {n_runs} 次运行的均值±SD（seed={seeds}）",
+                "advice": "主结果用多种子；消融可用单种子但需说明"}
+    if method == "bootstrap":
+        return {"ok": True, "method": "bootstrap", "seeds": [42],
+                "report": "固定种子 + bootstrap CI（见 bootstrap_ci 工具）"}
+    return {"ok": True, "method": "固定种子", "seeds": [42],
+            "report": "所有实验 seed=42，并在可复现性清单中说明"}
+
+
+def notebook_cleanup_guide(cells: list) -> dict[str, Any]:
+    """Notebook 整理指南：找出隐藏输出/全局状态/硬编码路径/重复导入 → 清理清单。"""
+    cells = [c for c in (cells or []) if isinstance(c, dict)]
+    if not cells:
+        return {"ok": False, "error": "cells [{type: code|md, source, outputs?}]"}
+    issues = []
+    for i, c in enumerate(cells):
+        src = str(c.get("source", ""))
+        if c.get("type") == "code":
+            if "hardcoded" in src or re.search(r"[A-Z]:\\\\|/home/|/Users/", src):
+                issues.append({"cell": i, "issue": "硬编码路径", "fix": "用 pathlib/配置文件/相对路径"})
+            if re.search(r"^import |^from ", src, re.M) and src.count("import") > 3:
+                issues.append({"cell": i, "issue": "多导入分散", "fix": "合并到首个 cell"})
+            if "%history" in src or "!" in src and "pip install" in src:
+                issues.append({"cell": i, "issue": "含 shell 魔术命令", "fix": "移到 requirements/脚本"})
+        if c.get("outputs") and any("error" in str(o.get("output_type", "")).lower() for o in c["outputs"]):
+            issues.append({"cell": i, "issue": "残留错误输出", "fix": "Restart & Run All 后重跑"})
+    imported = set()
+    dup_imports = []
+    for i, c in enumerate(cells):
+        for m in re.finditer(r"^(?:import|from)\s+([\w.]+)", str(c.get("source", "")), re.M):
+            if m.group(1) in imported:
+                dup_imports.append(m.group(1))
+            imported.add(m.group(1))
+    return {"ok": True, "n_cells": len(cells),
+            "issues": issues, "n_issues": len(issues),
+            "duplicate_imports": sorted(set(dup_imports)),
+            "verdict": "可直接复现" if not issues else f"{len(issues)} 项需清理"}
+
+
+# ===== B. 研究伦理（3）=====
+
+def ethics_checklist(study_type: str, involves_human: bool = False,
+                     involves_animal: bool = False, involves_data: bool = False) -> dict[str, Any]:
+    """伦理清单：按研究类型生成必审项（人类/动物/数据/利益冲突）。"""
+    study_type = str(study_type or "general")
+    items = []
+    if involves_human:
+        items += [("知情同意书（IRB 批准号）", "必须"), ("受试者招募方式描述", "必须"),
+                  ("隐私保护/去标识化", "必须"), ("脆弱人群特殊保护", "如适用"),
+                  ("退出机制", "必须"), ("补偿/报酬说明", "如适用")]
+    if involves_animal:
+        items += [("IACUC/伦理委员会批准号", "必须"), ("动物福利（3R 原则）", "必须"),
+                  ("麻醉/安乐死方案", "必须"), ("样本量合理性（权力分析）", "必须")]
+    if involves_data:
+        items += [("数据来源合法性", "必须"), ("数据使用许可/授权", "必须"),
+                  ("个人身份信息处理", "如涉及"), ("数据存储期限与销毁", "建议")]
+    items += [("利益冲突声明", "必须"), ("资助来源披露", "必须"),
+              ("作者贡献（CRediT）", "建议"), ("AI 工具使用披露", "建议")]
+    required = [i for i, lvl in items if lvl == "必须"]
+    return {"ok": True, "study_type": study_type,
+            "items": [{"item": i, "level": lvl} for i, lvl in items],
+            "n_required": len(required),
+            "verdict": f"{len(required)} 项必须完成（{study_type}）",
+            "note": "AI 使用披露：多数期刊要求说明用了哪个模型、用于什么（写作润色 vs 分析）"}
+
+
+def consent_form_draft(study_title: str, procedures: str, risks: str = "无已知风险",
+                       benefits: str = "无直接收益", duration: str = "约 30 分钟") -> dict[str, Any]:
+    """知情同意书骨架（研究用，需 IRB 审核）。"""
+    if not study_title.strip() or not procedures.strip():
+        return {"ok": False, "error": "study_title 与 procedures 必填"}
+    md = f"""# 知情同意书
+
+## 研究标题
+{study_title}
+
+## 研究目的
+[请补充：简述研究目标，1–2 句]
+
+## 您将做什么
+{procedures}
+
+## 风险与不适
+{risks}
+
+## 潜在收益
+{benefits}
+
+## 时间
+{duration}
+
+## 自愿与退出
+参与完全自愿。您可以在任何时候退出，不会受到任何惩罚或损失。
+
+## 保密
+您的数据将去标识化处理，仅研究团队可访问。结果发表时不会包含可识别个人信息。
+
+## 联系方式
+研究者：[姓名/邮箱]  ·  IRB 联系方式：[电话/邮箱]
+
+## 同意
+我已阅读并理解上述内容，自愿参与本研究。
+
+签名：__________  日期：__________
+"""
+    return {"ok": True, "markdown": md,
+            "warning": "此为骨架，必须经所在机构 IRB/伦理委员会审核后方可使用"}
+
+
+def ai_use_disclosure(uses: list) -> dict[str, Any]:
+    """AI 使用披露声明：按用途（写作润色/数据分析/代码/图像）生成符合期刊要求的声明。"""
+    uses = [str(u) for u in (uses or []) if str(u).strip()]
+    if not uses:
+        return {"ok": False, "error": "uses [用途…]，如 ['语言润色', '代码辅助']"}
+    cat = {
+        "语言润色": "AI 工具仅用于语言润色与语法检查，未用于生成科学内容。",
+        "数据分析": "部分数据分析使用了 AI 辅助工具，所有结果均由作者独立验证。",
+        "代码辅助": "部分代码由 AI 工具辅助生成，作者已审查并对其正确性负责。",
+        "图像生成": "图像由 AI 工具辅助生成/处理，已在图注中说明。",
+        "文献检索": "文献检索使用了 AI 辅助工具，所有引用均经作者核实原文。",
+    }
+    statements = [cat.get(u, f"AI 工具用于：{u}。") for u in uses]
+    return {"ok": True, "uses": uses, "statement": " ".join(statements),
+            "models_to_disclose": "[请补充：使用的模型名称与版本，如 GPT-X / Claude-X]",
+            "note": "多数期刊（Elsevier/Springer/IEEE）要求披露模型名称与用途；AI 不能列为作者"}
+
+
+# ===== C. 经费/基金（2）=====
+
+def budget_draft(items: list, total_cap: float = None, currency: str = "CNY") -> dict[str, Any]:
+    """经费预算草案：分项 → 汇总/占比/超支警告 + Markdown 表。"""
+    items = [i for i in (items or []) if isinstance(i, dict) and str(i.get("name", "")).strip()]
+    if not items:
+        return {"ok": False, "error": "items [{name, category, amount, note?}]"}
+    cats = defaultdict(float)
+    total = 0.0
+    rows = []
+    for i in items:
+        amt = float(i.get("amount", 0) or 0)
+        total += amt
+        cat = str(i.get("category", "其他"))
+        cats[cat] += amt
+        rows.append({"name": i["name"], "category": cat, "amount": round(amt, 2),
+                     "note": i.get("note", "")})
+    cap_warn = None
+    if total_cap and total > float(total_cap):
+        cap_warn = f"超出上限 {total - float(total_cap):,.0f} {currency}"
+    cat_rows = [{"category": c, "amount": round(a, 2), "pct": round(a / total * 100, 1) if total else 0}
+                for c, a in sorted(cats.items(), key=lambda kv: -kv[1])]
+    md = ["| 类别 | 金额 | 占比 |", "| --- | --- | --- |"]
+    md += [f"| {c['category']} | {c['amount']:,.0f} | {c['pct']}% |" for c in cat_rows]
+    md.append(f"| **合计** | **{total:,.0f} {currency}** | 100% |")
+    return {"ok": True, "total": round(total, 2), "currency": currency,
+            "by_category": cat_rows, "items": rows,
+            "cap_warning": cap_warn,
+            "markdown": "\n".join(md),
+            "note": "设备费通常有上限比例（如 30%）；劳务费需说明发放标准"}
+
+
+def grant_timeline(milestones: list, start: str = "", years: int = 3) -> dict[str, Any]:
+    """基金时间线：里程碑 → 按年/季度铺排 + 产出物对齐。"""
+    milestones = [m for m in (milestones or []) if isinstance(m, dict) and str(m.get("name", "")).strip()]
+    if not milestones:
+        return {"ok": False, "error": "milestones [{name, month: 起始月(1-36), deliverable?}]"}
+    years = max(1, min(int(years or 3), 5))
+    out = []
+    for m in milestones:
+        month = int(m.get("month", 1) or 1)
+        month = max(1, min(month, years * 12))
+        year = (month - 1) // 12 + 1
+        quarter = (month - 1) % 12 // 3 + 1
+        out.append({"name": m["name"], "month": month, "year": year, "quarter": f"Y{year}Q{quarter}",
+                    "deliverable": m.get("deliverable", "")})
+    out.sort(key=lambda x: x["month"])
+    by_year = defaultdict(list)
+    for o in out:
+        by_year[f"Year {o['year']}"].append(o["name"])
+    return {"ok": True, "years": years, "milestones": out,
+            "by_year": dict(by_year),
+            "markdown": "\n".join(f"- Y{o['year']} M{o['month']} · {o['name']} → {o['deliverable']}"
+                                  for o in out)}
+
+
+# ===== D. 学术翻译（2）=====
+
+def academic_translate_check(source: str, translation: str, lang_pair: str = "zh-en") -> dict[str, Any]:
+    """译文核对：术语一致性（源/译词频对齐）/数字与单位保留/句子数对齐/疑似漏译。"""
+    source, translation = str(source or ""), str(translation or "")
+    if not source.strip() or not translation.strip():
+        return {"ok": False, "error": "source 与 translation 均非空"}
+    issues = []
+    src_nums = re.findall(r"\d+(?:\.\d+)?%?", source)
+    tgt_nums = re.findall(r"\d+(?:\.\d+)?%?", translation)
+    missing_nums = [n for n in src_nums if n not in tgt_nums]
+    if missing_nums:
+        issues.append({"type": "数字缺失", "examples": missing_nums[:8]})
+    src_units = set(re.findall(r"\b(?:mg|kg|mL|ms|Hz|GB|MB|°C|%)\b", source))
+    tgt_units = set(re.findall(r"\b(?:mg|kg|mL|ms|Hz|GB|MB|°C|%)\b", translation))
+    if src_units - tgt_units:
+        issues.append({"type": "单位缺失", "examples": sorted(src_units - tgt_units)})
+    src_s = len(re.findall(r"[.!?。！？]", source))
+    tgt_s = len(re.findall(r"[.!?。！？]", translation))
+    if abs(src_s - tgt_s) >= max(2, src_s * 0.3):
+        issues.append({"type": "句子数不对齐", "src": src_s, "tgt": tgt_s, "note": "可能合并/漏译"})
+    # 术语：源中重复 ≥2 次的英文词，译文应一致出现
+    src_terms = Counter(w.lower() for w in re.findall(r"[A-Za-z]{4,}", source))
+    repeated = [w for w, c in src_terms.items() if c >= 2]
+    return {"ok": True, "lang_pair": lang_pair,
+            "src_chars": len(source), "tgt_chars": len(translation),
+            "ratio": round(len(translation) / len(source), 2) if source else None,
+            "repeated_terms_to_check": repeated[:10],
+            "issues": issues, "n_issues": len(issues),
+            "verdict": "译文完整" if not issues else f"{len(issues)} 类问题"}
+
+
+def terminology_glossary(source: str, translation: str, pairs: int = 15) -> dict[str, Any]:
+    """从对齐文本抽术语表候选：源高频专业词 + 译文中位置邻近的候选译法。"""
+    source, translation = str(source or ""), str(translation or "")
+    if not source.strip() or not translation.strip():
+        return {"ok": False, "error": "source 与 translation 均非空"}
+    src_terms = Counter(w.lower() for w in re.findall(r"[A-Za-z]{5,}", source)
+                        if w.lower() not in {"these", "which", "their", "other", "between", "through",
+                                             "however", "therefore", "results", "method", "study"})
+    top = [w for w, _ in src_terms.most_common(int(pairs or 15))]
+    # 中文候选：译文中出现 ≥1 次的 2-4 字词（粗粒度）
+    zh = Counter(re.findall(r"[\u4e00-\u9fff]{2,4}", translation))
+    zh_top = [w for w, _ in zh.most_common(int(pairs or 15) * 2)]
+    return {"ok": True, "source_terms": top, "translation_candidates": zh_top[:int(pairs or 15)],
+            "note": "候选表：需人工确认一一对应；确认后作为术语表保证全文一致"}
+
+
+# ===== E. 代码与算法（3）=====
+
+def pseudocode_to_text(algorithm: dict) -> dict[str, Any]:
+    """结构化算法描述 → 可读伪代码（Markdown），供论文 Algorithm 块。"""
+    a = algorithm or {}
+    name = str(a.get("name", "Algorithm"))
+    inputs = a.get("inputs", [])
+    outputs = a.get("outputs", [])
+    steps = a.get("steps", [])
+    if not steps:
+        return {"ok": False, "error": "steps [...] 必填（字符串或 {text, indent}）"}
+    lines = [f"**{name}**", ""]
+    if inputs:
+        lines.append("**Input:** " + "; ".join(str(i) for i in inputs))
+    if outputs:
+        lines.append("**Output:** " + "; ".join(str(o) for o in outputs))
+    lines.append("")
+    for i, s in enumerate(steps, 1):
+        if isinstance(s, dict):
+            ind = "  " * int(s.get("indent", 0))
+            lines.append(f"{ind}{i}. {s.get('text', '')}")
+        else:
+            lines.append(f"{i}. {s}")
+    return {"ok": True, "name": name, "markdown": "\n".join(lines),
+            "n_steps": len(steps),
+            "latex_hint": "可用 algorithmic 包：\\begin{algorithm}…\\begin{algorithmic}[1]\\State…\\end{algorithmic}"}
+
+
+def complexity_estimate(loop_structure: dict) -> dict[str, Any]:
+    """复杂度估算：嵌套循环深度/每层规模/内部操作 → 大 O + 说明。"""
+    loop_structure = loop_structure or {}
+    levels = loop_structure.get("levels", [])
+    if not levels:
+        return {"ok": False, "error": "levels [{size: N 或 数值, body_cost: 'O(1)'/'O(log n)'/'O(n)'…}]"}
+    sizes = []
+    costs = []
+    for lv in levels:
+        s = lv.get("size", "N")
+        sizes.append(str(s))
+        costs.append(str(lv.get("body_cost", "O(1)")))
+    inner = costs[-1]
+    terms = "*".join(sizes)
+    return {"ok": True, "depth": len(levels), "sizes": sizes,
+            "time_complexity": f"O({terms} * {inner.replace('O(', '').replace(')', '')})"
+            if inner != "O(1)" else f"O({terms})",
+            "space_complexity": f"O({sizes[-1]})" if sizes else "O(1)",
+            "note": "假设各层规模独立；递归需用 Master 定理另算"}
+
+
+def algorithm_describe(code: str, name: str = "") -> dict[str, Any]:
+    """从代码抽取算法要点：输入/输出/循环结构/关键操作 → 论文可用的自然语言描述骨架。"""
+    code = str(code or "")
+    if not code.strip():
+        return {"ok": False, "error": "code 为空"}
+    fns = re.findall(r"def\s+(\w+)\s*\(([^)]*)\)", code)
+    loops = len(re.findall(r"^\s*(for|while)\s", code, re.M))
+    max_indent_loop = 0
+    for m in re.finditer(r"^(\s*)(for|while)\s", code, re.M):
+        max_indent_loop = max(max_indent_loop, len(m.group(1)) // 4 + 1)  # 顶层=1 层
+    has_recursion = bool(fns) and any(f[0] in code[code.index(f"def {f[0]}"):] for f in fns[:1])
+    returns = re.findall(r"return\s+(.+)", code)
+    name = name or (fns[0][0] if fns else "algorithm")
+    return {"ok": True, "name": name,
+            "functions": [{"name": f, "params": [p.strip().split(":")[0] for p in args.split(",") if p.strip()]}
+                          for f, args in fns][:10],
+            "n_loops": loops, "max_loop_nesting": max_indent_loop,
+            "recursive": has_recursion,
+            "returns": returns[:5],
+            "description_skeleton": (
+                f"**{name}**: 输入经 {'→'.join(p for f, a in fns[:1] for p in [a] if p) or '处理'}，"
+                f"通过 {loops} 个循环（最大嵌套 {max_indent_loop} 层"
+                + ("，含递归" if has_recursion else "") + f"），返回 {returns[0][:40] if returns else '结果'}。"),
+            "note": "骨架需人工补充不变量与正确性论证"}

@@ -1,8 +1,8 @@
-"""工具实现（176 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
+"""工具实现（233 个包装体 + 1 个模块级助手，逐字复用源仓 server.py，@generated）。
 
 由 scripts/gen_tools_manifest.py 生成，请勿手改。
-源：sciforge/sciforge/server.py @ 5f5a11553f22c2713f0e8f3381186b330cb22213
-生成日期：2026-12-20T11:08:27Z
+源：sciforge/sciforge/server.py @ 450cbb075795c06abed733b42e886ad9208685c1
+生成日期：2026-12-26T14:27:10Z
 重新生成：python scripts/gen_tools_manifest.py --write
 """
 
@@ -2613,6 +2613,900 @@ def review_score_summary(scores: list) -> dict:
     from core.workbench import analysis as _impl
 
     return _impl.review_score_summary(scores)
+
+
+def claims_validate(claims: list, evidence_text: str) -> dict:
+    """论断 vs 证据文本比对（词覆盖 → verified/partial/unverified）。
+
+    Args:
+        claims: 论断列表（字符串或 {claim}）。
+        evidence_text: 证据文本（实验/结果部分）。
+
+    Returns:
+        dict：{ok, verified, results: [{claim, coverage, status}], verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.claims_validate(claims, evidence_text)
+
+
+def abstract_structure_check(abstract: str) -> dict:
+    """摘要四段结构检查：背景/方法/结果/结论。
+
+    Args:
+        abstract: 摘要文本。
+
+    Returns:
+        dict：{ok, structure, missing, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.abstract_structure_check(abstract)
+
+
+def keyword_consistency(text: str, keywords: list) -> dict:
+    """关键词全文一致性：频次/首现/缺席清单。
+
+    Args:
+        text: 原文。
+        keywords: 关键词列表（≤15）。
+
+    Returns:
+        dict：{ok, keywords: [{keyword, count, present}], absent, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.keyword_consistency(text, keywords)
+
+
+def reference_recency(references_text: str, stale_years: int = 8) -> dict:
+    """参考文献时效性：近 5 年占比/最旧/超龄计数。
+
+    Args:
+        references_text: References 段文本。
+        stale_years: 超龄阈值，默认 8。
+
+    Returns:
+        dict：{ok, recent_5y_pct, oldest, newest, stale_count, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.reference_recency(references_text, stale_years=stale_years)
+
+
+def writing_progress(outline: list, text: str) -> dict:
+    """写作进度：各章节字数 vs 计划，未写章节清单。
+
+    Args:
+        outline: 计划章节列表。
+        text: 当前正文。
+
+    Returns:
+        dict：{ok, outline_n, written_n, section_words, missing_sections, total_words}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.writing_progress(outline, text)
+
+
+def citation_balance(text: str) -> dict:
+    """引用平衡：各段引用数分布（过密/无引段落统计）。
+
+    Args:
+        text: 原文（空行分段）。
+
+    Returns:
+        dict：{ok, n_paras, counts, mean, overcited_paras, uncited_paras, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.citation_balance(text)
+
+
+def anova_oneway(groups: dict) -> dict:
+    """单因素方差分析：F 统计量、平方和、eta² 效应量。
+
+    Args:
+        groups: {组名: [数值…]}，≥2 组。
+
+    Returns:
+        dict：{ok, groups: {组: {n, mean, sd}}, F, df_between, df_within, eta_squared, effect_size}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.anova_oneway(groups)
+
+
+def correlation_matrix(variables: dict) -> dict:
+    """Pearson 相关矩阵：两两 r + 强弱/方向。
+
+    Args:
+        variables: {变量名: [数值…]}，各变量等长，≥2 个。
+
+    Returns:
+        dict：{ok, n, pairs: {"a~b": {r, strength, direction}}, strongest}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.correlation_matrix(variables)
+
+
+def effect_size_ci(mean_diff: float, sd_pooled: float, n1: int, n2: int,
+                   conf: float = 0.95) -> dict:
+    """Cohen's d 及置信区间（正态近似）。
+
+    Args:
+        mean_diff: 两 组均值差。
+        sd_pooled: 合并标准差。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        conf: 置信水平，默认 0.95。
+
+    Returns:
+        dict：{ok, d, ci95, se, interpretation, magnitude}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.effect_size_ci(mean_diff, sd_pooled, n1, n2, conf=conf)
+
+
+def sample_size_estimator(effect_d: float = 0.5, alpha: float = 0.05,
+                          power: float = 0.8) -> dict:
+    """两独立样本 t 检验样本量估算（每组）。
+
+    Args:
+        effect_d: 预期 Cohen's d，默认 0.5（中）。
+        alpha: 显著性水平，默认 0.05。
+        power: 检验功效，默认 0.8。
+
+    Returns:
+        dict：{ok, n_per_group, total, effect_d, magnitude}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.sample_size_estimator(effect_d, alpha=alpha, power=power)
+
+
+def multiple_comparison_correction(p_values: list, method: str = "bh") -> dict:
+    """多重比较校正：Bonferroni 或 Benjamini-Hochberg（FDR）。
+
+    Args:
+        p_values: 原始 p 值列表。
+        method: "bonferroni" 或 "bh"，默认 bh。
+
+    Returns:
+        dict：{ok, method, results: [{raw, adjusted, sig_raw, sig_adj}], n_sig_adjusted}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.multiple_comparison_correction(p_values, method=method)
+
+
+def power_analysis(effect_d: float, n1: int, n2: int, alpha: float = 0.05) -> dict:
+    """事后功效分析：给定效应量与样本量，检测出该效应的概率。
+
+    Args:
+        effect_d: 观测到的 Cohen's d。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        alpha: 显著性水平，默认 0.05。
+
+    Returns:
+        dict：{ok, power, adequate, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.power_analysis(effect_d, n1, n2, alpha=alpha)
+
+
+def chart_spec(data: dict, chart_type: str = "auto", title: str = "") -> dict:
+    """图表规格（Vega-Lite JSON）：数据 → 可渲染 spec。
+
+    Args:
+        data: {x: [...], y: [...]} 或 {x: [...], series: {名: [...]}}。
+        chart_type: auto/line/bar/point/area。
+        title: 图表标题。
+
+    Returns:
+        dict：{ok, chart_type, n_points, vega_lite}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.chart_spec(data, chart_type=chart_type, title=title)
+
+
+def figure_caption_draft(figure_desc: str, finding: str = "", panel: str = "") -> dict:
+    """图注起草：图内容 + 发现 → 结构化图注 + 自查清单。
+
+    Args:
+        figure_desc: 图的内容描述。
+        finding: 图显示的核心结果。
+        panel: 子图编号（如 "3a"）。
+
+    Returns:
+        dict：{ok, caption, checklist}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.figure_caption_draft(figure_desc, finding=finding, panel=panel)
+
+
+def table_to_latex_booktabs(rows: list, header: list = None, caption: str = "",
+                            label: str = "", note: str = "") -> dict:
+    """行数据 → LaTeX booktabs 表格（列对齐自动猜测，支持表注）。
+
+    Args:
+        rows: 二维列表。
+        header: 表头列表（可省略）。
+        caption: 表题。
+        label: LaTeX label。
+        note: 表注。
+
+    Returns:
+        dict：{ok, latex, n_rows, n_cols, align}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.table_to_latex_booktabs(rows, header=header, caption=caption,
+                                         label=label, note=note)
+
+
+def bibliometric_overview(cards: list) -> dict:
+    """文献计量总览：年份分布、Lotka、Bradford、合作率。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n, years, top_authors, lotka_single_pub_ratio, top_venues, bradford_core_ratio, collab_rate}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.bibliometric_overview(cards)
+
+
+def keyword_trends(cards: list, top_n: int = 5) -> dict:
+    """关键词逐年趋势：每年 Top 词、新兴词、衰退词。
+
+    Args:
+        cards: 文献卡片（需覆盖 ≥2 个年份）。
+        top_n: 每年取前 N 词。
+
+    Returns:
+        dict：{ok, years, yearly_top, emerging, declining}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.keyword_trends(cards, top_n=top_n)
+
+
+def coauthor_metrics(cards: list) -> dict:
+    """合作网络指标：密度、平均度、连通分量、桥接作者。
+
+    Args:
+        cards: 文献卡片列表。
+
+    Returns:
+        dict：{ok, n_authors, n_edges, density, avg_degree, components, bridge_authors}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.coauthor_metrics(cards)
+
+
+def thesis_defense_qa(topic: str, findings: list = None, weakness: str = "") -> dict:
+    """答辩预测问题：按主题/发现/弱点生成分类问题 + 应对要点。
+
+    Args:
+        topic: 论文主题。
+        findings: 核心发现列表（可选）。
+        weakness: 已知弱点（可选，会生成针对性追问）。
+
+    Returns:
+        dict：{ok, questions: {类别: [问题…]}, tips}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.thesis_defense_qa(topic, findings, weakness)
+
+
+def research_journal_prompt(entries: list = None, period: str = "本周") -> dict:
+    """研究日志提示：进展/卡点/想法/下一步 反思问题 + 模板。
+
+    Args:
+        entries: 本周任务条目（可选，用于统计完成率）。
+        period: 周期描述，默认"本周"。
+
+    Returns:
+        dict：{ok, prompts, entries_summary, template}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.research_journal_prompt(entries, period)
+
+
+def lab_meeting_agenda(items: list, minutes: int = 60) -> dict:
+    """组会议程：条目按类型/优先级分配时间，问题优先。
+
+    Args:
+        items: [{title, type: progress|problem|discussion, priority: high?}]。
+        minutes: 总时长，默认 60。
+
+    Returns:
+        dict：{ok, agenda: [{title, type, minutes}], markdown}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.lab_meeting_agenda(items, minutes)
+
+
+def factorial_design(factors: dict, randomize: bool = True) -> dict:
+    """析因设计：因素×水平 → 运行清单（全因子/部分因子，含随机化顺序）。
+
+    Args:
+        factors: {因素: [水平…]}。
+        randomize: 是否随机化运行顺序。
+
+    Returns:
+        dict：{ok, design, n_runs, runs, main_effects, two_way_interactions, blocks}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.factorial_design(factors, randomize=randomize)
+
+
+def randomization_check(assignment: dict, baseline: dict = None) -> dict:
+    """随机化平衡检查：各组基线变量 SMD（标准化均数差）。
+
+    Args:
+        assignment: {组名: [样本id…]}。
+        baseline: {变量名: {样本id: 数值}}。
+
+    Returns:
+        dict：{ok, groups, baseline: {变量: {means, smd, balanced}}, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.randomization_check(assignment, baseline)
+
+
+def meta_analysis_pooled(effects: list, variances: list, method: str = "random") -> dict:
+    """元分析汇总效应量：逆方差加权 + DerSimonian-Laird τ² + Q/I² 异质性。
+
+    Args:
+        effects: 各研究效应量。
+        variances: 各研究方差。
+        method: fixed 或 random（默认）。
+
+    Returns:
+        dict：{ok, pooled_effect, se, ci95, p_approx, heterogeneity: {Q, I_squared, tau_squared}}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.meta_analysis_pooled(effects, variances, method=method)
+
+
+def funnel_plot_data(effects: list, ses: list) -> dict:
+    """漏斗图数据 + Egger 回势检验（发表偏倚）。
+
+    Args:
+        effects: 各研究效应量。
+        ses: 各研究标准误。
+
+    Returns:
+        dict：{ok, points, egger: {intercept, t, bias_indicated}, asymmetry}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.funnel_plot_data(effects, ses)
+
+
+def heterogeneity_subgroup(effects: list, variances: list, subgroups: list) -> dict:
+    """亚组分析：按亚组汇总 + 组间 Q 检验。
+
+    Args:
+        effects: 各研究效应量。
+        variances: 各研究方差。
+        subgroups: 各研究所属亚组名。
+
+    Returns:
+        dict：{ok, subgroups: {组: {k, pooled, ci95, I_squared}}, between_group: {Q_between, p_approx}}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.heterogeneity_subgroup(effects, variances, subgroups)
+
+
+def forest_plot_rows(effects: list, cis: list, labels: list = None) -> dict:
+    """森林图行数据（各研究效应+CI，供表格/图表渲染）。
+
+    Args:
+        effects: 各研究效应量。
+        cis: 各研究 CI [[lo, hi], …]。
+        labels: 研究标签。
+
+    Returns:
+        dict：{ok, rows: [{label, effect, ci_lo, ci_hi, significant}], x_range}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.forest_plot_rows(effects, cis, labels)
+
+
+def bayes_factor_t(t_stat: float, n1: int, n2: int, prior_scale: float = 0.707) -> dict:
+    """独立样本 t 检验的 JZS 贝叶斯因子 BF₁₀。
+
+    Args:
+        t_stat: t 统计量。
+        n1: 组 1 样本量。
+        n2: 组 2 样本量。
+        prior_scale: Cauchy 先验尺度，默认 0.707。
+
+    Returns:
+        dict：{ok, BF10, BF01, verdict, strength}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.bayes_factor_t(t_stat, n1, n2, prior_scale)
+
+
+def credible_interval_estimate(post_mean: float, post_sd: float, cred: float = 0.95) -> dict:
+    """后验可信区间（正态近似）。
+
+    Args:
+        post_mean: 后验均值。
+        post_sd: 后验标准差。
+        cred: 可信水平，默认 0.95。
+
+    Returns:
+        dict：{ok, ci, excludes_zero, interpretation}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.credible_interval_estimate(post_mean, post_sd, cred)
+
+
+def bayesian_update_beta(prior_alpha: float, prior_beta: float,
+                         successes: int, trials: int) -> dict:
+    """Beta-Binomial 共轭更新：先验 + 数据 → 后验均值/95% 可信区间。
+
+    Args:
+        prior_alpha: 先验 Beta α。
+        prior_beta: 先验 Beta β。
+        successes: 成功数。
+        trials: 试验数。
+
+    Returns:
+        dict：{ok, prior, data, posterior: {alpha, beta, mean, ci95}, shrinkage}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.bayesian_update_beta(prior_alpha, prior_beta, successes, trials)
+
+
+def ols_regression(X: list, y: list, feature_names: list = None) -> dict:
+    """多元线性回归（OLS，纯 Python）：系数/SE/t/R²。
+
+    Args:
+        X: 自变量矩阵（n×k）。
+        y: 因变量。
+        feature_names: 自变量名。
+
+    Returns:
+        dict：{ok, coefficients: [{name, beta, se, t, p_approx, significant}], r_squared, adj_r_squared}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.ols_regression(X, y, feature_names)
+
+
+def logistic_regression(X: list, y: list, feature_names: list = None,
+                        iterations: int = 100, lr: float = 0.1) -> dict:
+    """逻辑回归（梯度下降）：标准化系数/几率比/准确率/AUC。
+
+    Args:
+        X: 自变量矩阵。
+        y: 0/1 标签。
+        feature_names: 自变量名。
+        iterations: 迭代次数。
+        lr: 学习率。
+
+    Returns:
+        dict：{ok, coefficients: [{name, beta_std, odds_ratio}], accuracy, auc}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.logistic_regression(X, y, feature_names, iterations, lr)
+
+
+def survival_km(times: list, events: list, groups: list = None) -> dict:
+    """Kaplan-Meier 生存曲线（+两组 log-rank 检验）。
+
+    Args:
+        times: 生存时间。
+        events: 事件指示（1=事件，0=删失）。
+        groups: 组别（两组时做 log-rank）。
+
+    Returns:
+        dict：{ok, curve 或 groups: {组: {curve, median}}, logrank: {chi2, p_approx}}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.survival_km(times, events, groups)
+
+
+def classification_report(y_true: list, y_pred: list, labels: list = None) -> dict:
+    """分类评估：混淆矩阵 + 每类 P/R/F1 + 宏平均。
+
+    Args:
+        y_true: 真实标签。
+        y_pred: 预测标签。
+        labels: 标签列表（可省略）。
+
+    Returns:
+        dict：{ok, accuracy, macro_f1, confusion_matrix, per_class, worst_class}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.classification_report(y_true, y_pred, labels)
+
+
+def cross_validation_scores(scores_folds: list, metric: str = "accuracy") -> dict:
+    """交叉验证汇总：均值/SD/95%CI + 稳定性。
+
+    Args:
+        scores_folds: 各折得分。
+        metric: 指标名。
+
+    Returns:
+        dict：{ok, mean, sd, ci95, folds, stability}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.cross_validation_scores(scores_folds, metric)
+
+
+def learning_curve_data(train_sizes: list, train_scores: list, val_scores: list) -> dict:
+    """学习曲线诊断：过拟合/欠拟合/是否需要更多数据。
+
+    Args:
+        train_sizes: 训练规模。
+        train_scores: 训练得分。
+        val_scores: 验证得分。
+
+    Returns:
+        dict：{ok, diagnosis, final_gap, more_data_helps, advice}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.learning_curve_data(train_sizes, train_scores, val_scores)
+
+
+def ablation_summary(baseline: dict, ablations: dict, higher_is_better: bool = True) -> dict:
+    """消融实验汇总：各组件移除后相对基线的变化 + 贡献排序。
+
+    Args:
+        baseline: {指标: 基线值}。
+        ablations: {组件名: {指标: 值}}。
+        higher_is_better: 指标越大越好（默认）。
+
+    Returns:
+        dict：{ok, ranked: [{ablation, 指标: {ablation, delta, pct}}], most_important}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.ablation_summary(baseline, ablations, higher_is_better)
+
+
+def bootstrap_ci(data: list, stat: str = "mean", n_boot: int = 2000, conf: float = 0.95) -> dict:
+    """Bootstrap 置信区间（百分位法，可复现）。
+
+    Args:
+        data: 观测值。
+        stat: mean 或 median。
+        n_boot: 重抽样次数。
+        conf: 置信水平。
+
+    Returns:
+        dict：{ok, point, ci, boot_se, bias}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.bootstrap_ci(data, stat, n_boot, conf)
+
+
+def permutation_test(a: list, b: list, n_perm: int = 5000,
+                     alternative: str = "two-sided") -> dict:
+    """置换检验（非参数）：均值差 → p 值。
+
+    Args:
+        a: 组 A。
+        b: 组 B。
+        n_perm: 置换次数。
+        alternative: two-sided / greater / less。
+
+    Returns:
+        dict：{ok, observed_diff, p, significant}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.permutation_test(a, b, n_perm, alternative)
+
+
+def sensitivity_analysis(base_result: float, scenarios: dict, threshold_pct: float = 10) -> dict:
+    """敏感性分析：各假设变动对结果的影响 → 关键假设。
+
+    Args:
+        base_result: 基准结果。
+        scenarios: {假设名: 变动后结果}。
+        threshold_pct: 变动阈值（%），默认 10。
+
+    Returns:
+        dict：{ok, scenarios: [{assumption, change_pct, critical}], critical_assumptions, robust}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.sensitivity_analysis(base_result, scenarios, threshold_pct)
+
+
+def outlier_detect(values: list, method: str = "iqr", threshold: float = 1.5) -> dict:
+    """异常值检测：IQR / Z-score / 改进 Z-score（MAD）。
+
+    Args:
+        values: 数值列表。
+        method: iqr（默认）/ zscore / mad。
+        threshold: 阈值（IQR 默认 1.5，z 默认 3）。
+
+    Returns:
+        dict：{ok, outliers: [{index, value}], n_outliers, outlier_pct, advice}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.outlier_detect(values, method, threshold)
+
+
+def missing_data_plan(data: dict) -> dict:
+    """缺失数据处置：各列缺失模式 → 推荐处理（删除/插补/多重插补）。
+
+    Args:
+        data: {列名: [值或 None…]}。
+
+    Returns:
+        dict：{ok, columns: {列: {missing, pct}}, overall_missing_pct, recommendations}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.missing_data_plan(data)
+
+
+def data_normalization(data: list, method: str = "zscore") -> dict:
+    """数据标准化：z-score / min-max / robust。
+
+    Args:
+        data: 数值列表。
+        method: zscore（默认）/ minmax / robust。
+
+    Returns:
+        dict：{ok, normalized, params, advice}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.data_normalization(data, method)
+
+
+def reproducibility_checklist(study: dict) -> dict:
+    """可复现性清单（ACM/NeurIPS 风格）：逐项核对，给缺失项与优先级。
+
+    Args:
+        study: {data_statement, code_url, environment, seeds, hardware, hyperparameters, metrics_defined, statistics, compute_cost, ethics, preregistered, negative_results, involves_human}。
+
+    Returns:
+        dict：{ok, score, done, missing, verdict, priority}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.reproducibility_checklist(study)
+
+
+def environment_lock_summary(packages: dict) -> dict:
+    """环境锁定摘要：包版本 → 可复现风险 + requirements 文本。
+
+    Args:
+        packages: {包名: 版本 或 "any"}。
+
+    Returns:
+        dict：{ok, requirements, risks, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.environment_lock_summary(packages)
+
+
+def seed_strategy(n_runs: int = 3, method: str = "fixed") -> dict:
+    """随机种子策略：fixed / multi / bootstrap → 种子列表与报告模板。
+
+    Args:
+        n_runs: 运行次数（multi 时）。
+        method: fixed / multi / bootstrap。
+
+    Returns:
+        dict：{ok, method, seeds, report}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.seed_strategy(n_runs, method)
+
+
+def notebook_cleanup_guide(cells: list) -> dict:
+    """Notebook 整理：硬编码路径/分散导入/魔术命令/残留错误 → 清理清单。
+
+    Args:
+        cells: [{type: code|md, source, outputs?}]。
+
+    Returns:
+        dict：{ok, issues, duplicate_imports, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.notebook_cleanup_guide(cells)
+
+
+def ethics_checklist(study_type: str = "general", involves_human: bool = False,
+                     involves_animal: bool = False, involves_data: bool = False) -> dict:
+    """伦理清单：按研究类型生成必审项。
+
+    Args:
+        study_type: 研究类型描述。
+        involves_human: 涉及人类受试者。
+        involves_animal: 涉及动物。
+        involves_data: 涉及数据（隐私/许可）。
+
+    Returns:
+        dict：{ok, items: [{item, level}], n_required, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.ethics_checklist(study_type, involves_human, involves_animal, involves_data)
+
+
+def consent_form_draft(study_title: str, procedures: str, risks: str = "无已知风险",
+                       benefits: str = "无直接收益", duration: str = "约 30 分钟") -> dict:
+    """知情同意书骨架（需 IRB 审核）。
+
+    Args:
+        study_title: 研究标题。
+        procedures: 受试者要做的事。
+        risks: 风险描述。
+        benefits: 收益描述。
+        duration: 时长。
+
+    Returns:
+        dict：{ok, markdown, warning}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.consent_form_draft(study_title, procedures, risks, benefits, duration)
+
+
+def ai_use_disclosure(uses: list) -> dict:
+    """AI 使用披露声明（按用途生成符合期刊要求的声明）。
+
+    Args:
+        uses: 用途列表：语言润色 / 数据分析 / 代码辅助 / 图像生成 / 文献检索。
+
+    Returns:
+        dict：{ok, statement, models_to_disclose}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.ai_use_disclosure(uses)
+
+
+def budget_draft(items: list, total_cap: float = None, currency: str = "CNY") -> dict:
+    """经费预算草案：分项 → 汇总/占比/超支警告 + Markdown 表。
+
+    Args:
+        items: [{name, category, amount, note?}]。
+        total_cap: 总上限。
+        currency: 币种。
+
+    Returns:
+        dict：{ok, total, by_category, cap_warning, markdown}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.budget_draft(items, total_cap, currency)
+
+
+def grant_timeline(milestones: list, start: str = "", years: int = 3) -> dict:
+    """基金时间线：里程碑 → 按年/季度铺排。
+
+    Args:
+        milestones: [{name, month: 1-36, deliverable?}]。
+        start: 起始日期（可选）。
+        years: 项目年数。
+
+    Returns:
+        dict：{ok, milestones, by_year, markdown}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.grant_timeline(milestones, start, years)
+
+
+def academic_translate_check(source: str, translation: str, lang_pair: str = "zh-en") -> dict:
+    """译文核对：数字/单位保留、句子数对齐、疑似漏译。
+
+    Args:
+        source: 原文。
+        translation: 译文。
+        lang_pair: 语言对。
+
+    Returns:
+        dict：{ok, issues, repeated_terms_to_check, verdict}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.academic_translate_check(source, translation, lang_pair)
+
+
+def terminology_glossary(source: str, translation: str, pairs: int = 15) -> dict:
+    """从对齐文本抽术语表候选（需人工确认）。
+
+    Args:
+        source: 原文。
+        translation: 译文。
+        pairs: 候选数。
+
+    Returns:
+        dict：{ok, source_terms, translation_candidates}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.terminology_glossary(source, translation, pairs)
+
+
+def pseudocode_to_text(algorithm: dict) -> dict:
+    """结构化算法描述 → 可读伪代码（Markdown）。
+
+    Args:
+        algorithm: {name, inputs, outputs, steps: [str | {text, indent}]}。
+
+    Returns:
+        dict：{ok, markdown, n_steps, latex_hint}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.pseudocode_to_text(algorithm)
+
+
+def complexity_estimate(loop_structure: dict) -> dict:
+    """复杂度估算：嵌套循环 → 大 O。
+
+    Args:
+        loop_structure: {levels: [{size, body_cost}]}。
+
+    Returns:
+        dict：{ok, time_complexity, space_complexity}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.complexity_estimate(loop_structure)
+
+
+def algorithm_describe(code: str, name: str = "") -> dict:
+    """从代码抽算法要点 → 论文可用的自然语言描述骨架。
+
+    Args:
+        code: Python 代码。
+        name: 算法名（可省略）。
+
+    Returns:
+        dict：{ok, functions, n_loops, max_loop_nesting, recursive, description_skeleton}。
+    """
+    from core.workbench import analysis as _impl
+
+    return _impl.algorithm_describe(code, name)
 
 
 def research_templates() -> dict:

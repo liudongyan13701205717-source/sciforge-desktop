@@ -1,0 +1,59 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "//": "sciforge-desktop 预配：OpenCode + 科研核心（sci-forge MCP 182 工具）+ 日常/科研 MCP。安装包自动写入，装完即用。全部免 key。",
+
+  "plugins": ["{{OC_HOME}}/plugins/superpowers", "{{OC_HOME}}/plugins/sciforge-panel"],
+
+  "mcp": {
+    "servers": {
+      "sci-forge": {
+        "type": "local",
+        "command": ["{{SCIFORGE_PYTHON}}", "-m", "sciforge.server"],
+        "cwd": "{{SCIFORGE_CORE}}",
+        "enabled": true,
+        "timeout": 120000
+      },
+
+      "context7":    { "type": "remote", "url": "https://mcp.context7.com/mcp",  "enabled": true, "timeout": 120000 },
+      "grep_app":    { "type": "remote", "url": "https://mcp.grep.app",           "enabled": true, "timeout": 120000 },
+
+      "bing-search": {
+        "type": "local",
+        "command": ["{{PYTHON}}", "-X", "utf8", "{{PRESET}}/mcp/bing-rss-search/server.py"],
+        "enabled": true, "timeout": 60000
+      },
+      "sequential-thinking": {
+        "type": "local",
+        "command": ["{{PYTHON}}", "-m", "mcp_server_sequentialthinking"],
+        "enabled": true, "timeout": 120000
+      },
+      "markitdown": {
+        "type": "local",
+        "command": ["{{PYTHON}}", "-m", "markitdown_mcp"],
+        "enabled": true, "timeout": 120000
+      },
+      "sqlite": {
+        "type": "local",
+        "command": ["{{PYTHON}}", "-m", "mcp_server_sqlite", "--db", "{{USER_HOME}}/.sciforge-desktop/data.db"],
+        "enabled": true, "timeout": 120000
+      },
+
+      "github": {
+        "type": "remote",
+        "url": "https://api.githubcopilot.com/mcp/",
+        "enabled": false, "oauth": false, "timeout": 120000,
+        "headers": { "Authorization": "Bearer {file:~/.config/opencode/github.key}" }
+      }
+    }
+  },
+
+  "permission": {
+    "sci-forge": { "*": "allow" },
+    "bing-search": { "*": "allow" },
+    "sequential-thinking": { "*": "allow" },
+    "context7": { "*": "allow" },
+    "grep_app": { "*": "allow" },
+    "markitdown": { "*": "allow" },
+    "sqlite": { "read_query": "allow", "list_tables": "allow", "write_query": "ask", "create_table": "ask" }
+  }
+}

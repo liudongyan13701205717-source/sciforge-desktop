@@ -10,16 +10,58 @@
   "build": {
     "appId": "com.sciforge.desktop",
     "productName": "sciforge-desktop",
-    "directories": { "output": "release" },
-    "files": ["main.js", "preload.js", "../gui/web/**/*", "../sidecar.py", "../cli/**/*", "../sessions/**/*", "../core/**/*"],
-    "extraResources": [
-      { "from": "../.venv/Scripts/python.exe", "to": "sidecar/python.exe" }
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*"
     ],
-    "win": { "target": ["nsis"], "icon": "icon.ico" },
-    "mac": { "target": ["dmg"], "icon": "icon.icns", "category": "public.app-category.productivity" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false }
+    "extraResources": [
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\.venv\\Scripts\\python.exe",
+        "to": "sidecar/python.exe"
+      },
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\.venv\\Lib",
+        "to": "sidecar/Lib"
+      },
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\gui\\web",
+        "to": "gui/web"
+      },
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\sidecar.py",
+        "to": "sidecar/sidecar.py"
+      },
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\electron\\app\\sessions",
+        "to": "sessions"
+      },
+      {
+        "from": "D:\\opencode\u5de5\u574a\\sciforge-desktop\\core",
+        "to": "core"
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "icon.icns",
+      "category": "public.app-category.productivity"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    }
   },
   "devDependencies": {
-    "electron": "^33.0.0"
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
   }
 }

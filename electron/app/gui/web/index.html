@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>sciforge</title>
+<link rel="stylesheet" href="app.css">
+<script src="qwebchannel.js"></script>
+<script src="md.js"></script>
+  <link rel="stylesheet" href="opencode-theme.css">
+  <link rel="stylesheet" href="opencode-shell.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-actions"><button id="new-chat">+ 新对话</button></div>
+    <section class="sb-section" id="sessions-section">
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 3h12v8H6l-3 3V3z"/></svg>会话</h2>
+      <div id="sessions" class="sb-list"></div>
+    </section>
+    <section class="sb-section" id="projects-section">
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M5 6h6M5 9h4"/></svg>课题</h2>
+      <div id="projects" class="sb-list"></div>
+      <button id="export-project-btn" class="tool-filter" style="margin-top:4px">⇩ 导出课题汇总</button>
+      <div id="project-dashboard" class="tool-filter" style="margin-top:4px" hidden>
+        <div id="dash-stats" style="display:flex;gap:8px;margin-bottom:4px"></div>
+        <div id="dash-trend"></div>
+        <div id="dash-bars"></div>
+      </div>
+    </section>
+    <section class="sb-section" id="literature-section">
+      <h2>文献</h2>
+      <div id="lit-add-row" style="display:flex;gap:4px;padding:0 8px 6px">
+        <input id="lit-input" class="tool-filter" type="text" placeholder="DOI / 标题…" spellcheck="false" autocomplete="off">
+        <button id="lit-add-btn" class="tool-action" type="button">＋</button>
+        <input id="lit-bib-file" type="file" accept=".bib,.bibtex,.txt" style="display:none">
+        <button id="lit-bib-btn" class="tool-action" type="button" title="导入 Zotero/BibTeX .bib 文件">⇪ .bib</button>
+      </div>
+      <div id="lit-tools" style="display:flex;gap:4px;padding:0 8px 4px">
+        <input id="lit-search" class="tool-filter" type="text" placeholder="过滤文献…" spellcheck="false" autocomplete="off">
+        <button id="lit-sort-btn" class="tool-action" type="button" title="按年份排序">年⇅</button>
+        <button id="lit-copyall-btn" class="tool-action" type="button" title="复制全部 BibTeX">⧉ bib</button>
+      </div>
+      <div id="lit-list" class="sb-list"></div>
+    </section>
+    <section class="sb-section" id="tools-section">
+      <h2><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 2l5 5-7 7H2v-5z"/><path d="M7 4l5 5"/></svg>工具库</h2>
+      <input id="tool-filter" class="tool-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
+      <div id="recent-list" class="sb-list"></div>
+      <div id="tool-tree" class="sb-list"></div>
+    </section>
+    <div class="sb-footer"><button id="export-btn">⇩ 导出</button><button id="settings-btn">⚙ 设置</button></div>
+  </aside>
+  <main id="main">
+    <header id="titlebar">
+      <span class="product">sciforge</span><span class="sep">·</span><span id="mode-label" class="dim">本地</span><span class="sep">·</span><span id="path-label" class="dim">~/.sciforge-desktop</span>
+    </header>
+    <div id="chat" class="chat-flow"></div>
+    <div id="bottom">
+      <div id="statusbar" class="statusbar" hidden></div>
+      <svg id="ctx-ring" viewBox="0 0 16 16" hidden><circle cx="8" cy="8" r="6" fill="none" stroke="var(--border)" stroke-width="2"/><circle id="ctx-arc" cx="8" cy="8" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="37.7" stroke-dashoffset="37.7" transform="rotate(-90 8 8)"/></svg>
+      <div id="composer-slot">
+        <textarea id="composer" rows="3" spellcheck="false" autocomplete="off"></textarea>
+        <div id="tool-overlay" class="overlay" hidden>
+          <input id="overlay-filter" class="overlay-filter" type="text" placeholder="过滤工具…" spellcheck="false" autocomplete="off">
+          <div id="overlay-list" class="overlay-list"></div>
+          <div id="overlay-hint" class="overlay-hint">↑↓/jk 移动 · 0-9 快选 · Tab 进表单 · Enter 选中 · Esc 取消</div>
+        </div>
+        <div id="search-overlay" class="overlay" hidden>
+          <input id="search-input" class="overlay-filter" type="text" placeholder="搜索全部会话…" spellcheck="false" autocomplete="off">
+          <div id="search-list" class="overlay-list"></div>
+          <div class="overlay-hint">Enter 搜索 · 点击结果跳转会话 · Esc 取消</div>
+        </div>
+        <div id="help-overlay" class="overlay" hidden>
+          <div class="overlay-hint" style="margin:4px 8px">键位表</div>
+          <div id="help-list" class="overlay-list"></div>
+        </div>
+        <div id="session-overlay" class="overlay" hidden>
+          <input id="session-filter" class="overlay-filter" type="text" placeholder="过滤会话…" spellcheck="false" autocomplete="off">
+          <div id="session-list" class="overlay-list"></div>
+          <div class="overlay-hint">↑↓/jk 移动 · Enter 切换 · Esc 取消（⌃K 呼出）</div>
+        </div>
+        <div id="tool-form" class="tool-form" hidden>
+          <div id="tool-form-title" class="tool-form-title"></div>
+          <div id="tool-form-body" class="tool-form-body"></div>
+          <div id="tool-form-feedback" class="tool-form-feedback"></div>
+          <div id="tool-form-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="approval-form" class="approval-form" hidden>
+          <div id="approval-title" class="approval-title"></div>
+          <div id="approval-summary" class="approval-summary"></div>
+          <div id="approval-feedback" class="approval-feedback"></div>
+          <div id="approval-actions" class="approval-actions"></div>
+        </div>
+        <div id="lab-panel" class="tool-form" hidden>
+          <div id="lab-title" class="tool-form-title"></div>
+          <div id="lab-body" class="tool-form-body"></div>
+          <div id="lab-result" class="tool-form-body"></div>
+          <div id="lab-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="home-panel" class="tool-form" hidden>
+          <div id="home-title" class="tool-form-title">工作台总览</div>
+          <div id="home-body" class="tool-form-body"></div>
+          <div id="home-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="templates-panel" class="tool-form" hidden>
+          <div id="templates-title" class="tool-form-title">项目模板 · 一键开题</div>
+          <div id="templates-body" class="tool-form-body"></div>
+          <div id="templates-feedback" class="tool-form-feedback"></div>
+          <div id="templates-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="latex-panel" class="tool-form" hidden>
+          <div id="latex-title" class="tool-form-title">LaTeX 预览 · 结构大纲</div>
+          <div id="latex-body" class="tool-form-body">
+            <textarea id="latex-src" class="form-json" rows="10" placeholder="粘贴 LaTeX 源码，或从工具产出…" spellcheck="false"></textarea>
+            <div id="latex-outline" class="paper-sections"></div>
+            <pre id="latex-preview" class="review-result"></pre>
+          </div>
+          <div id="latex-feedback" class="tool-form-feedback"></div>
+          <div id="latex-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="review-panel" class="tool-form" hidden>
+          <div id="review-title" class="tool-form-title">导师模式 · 审稿分析</div>
+          <div id="review-body" class="tool-form-body"></div>
+          <div id="review-feedback" class="tool-form-feedback"></div>
+          <div id="review-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="paper-panel" class="tool-form" hidden>
+          <div id="paper-title" class="tool-form-title"></div>
+          <div id="paper-body" class="tool-form-body"></div>
+          <div id="paper-feedback" class="tool-form-feedback"></div>
+          <div id="paper-actions" class="tool-form-actions"></div>
+        </div>
+        <div id="settings-form" class="tool-form" hidden>
+          <div id="settings-title" class="tool-form-title">设置 · 模型接入</div>
+          <div id="settings-body" class="tool-form-body"></div>
+          <div id="settings-feedback" class="tool-form-feedback"></div>
+          <div id="settings-actions" class="tool-form-actions"></div>
+        </div>
+      </div>
+      <div id="hint" class="hint"><b>⏎</b> 发送 · <b>Esc</b> 中断 · <b>@</b> 工具 · <b>/</b> 命令 · <b>?</b> 帮助</div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+  <script src="opencode-shell.js"></script>
+</body>
+</html>

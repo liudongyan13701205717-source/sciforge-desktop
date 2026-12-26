@@ -5,6 +5,7 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
+const fs = require('fs');
 
 let win = null;
 let sidecar = null;
@@ -23,15 +24,21 @@ function get(path, cb) {
 }
 
 function startSidecar() {
-  // Python sidecar：仓库根 cli.py 的 serve 模式（开发态直接 python -m cli serve）
-  const repoRoot = path.join(__dirname, '..');
-  const py = process.platform === 'win32'
-    ? path.join(repoRoot, '.venv', 'Scripts', 'python.exe')
-    : path.join(repoRoot, '.venv', 'bin', 'python');
-  sidecar = spawn(py, ['-m', 'cli', 'serve', '--port', String(SIDECAR_PORT)], {
-    cwd: repoRoot,
-    stdio: 'ignore',
-  });
+  // 优先级：打包版 sciforge-sidecar.exe（resources/sidecar/）> 开发态 .venv python -m cli serve
+  const isPackaged = !!app.isPackaged || __dirname.includes(path.sep + 'resources' + path.sep + 'app');
+  const bundled = path.join(process.resourcesPath || path.join(__dirname, '..'), 'sidecar',
+                            process.platform === 'win32' ? 'sciforge-sidecar.exe' : 'sciforge-sidecar');
+  if (isPackaged && fs.existsSync(bundled)) {
+    sidecar = spawn(bundled, ['--port', String(SIDECAR_PORT)], { stdio: 'ignore' });
+  } else {
+    const repoRoot = path.join(__dirname, '..');
+    const py = process.platform === 'win32'
+      ? path.join(repoRoot, '.venv', 'Scripts', 'python.exe')
+      : path.join(repoRoot, '.venv', 'bin', 'python');
+    sidecar = spawn(py, ['-m', 'cli', 'serve', '--port', String(SIDECAR_PORT)], {
+      cwd: repoRoot, stdio: 'ignore',
+    });
+  }
   sidecar.on('error', () => { /* sidecar 缺失时 UI 走离线演示模式 */ });
 }
 
@@ -56,7 +63,11 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.loadFile(path.join(__dirname, '..', 'gui', 'web', 'index.html'));
+  // 打包版 gui 在 resources/app/gui；开发态在仓库根 gui/
+  const guiIndex = fs.existsSync(path.join(__dirname, 'gui', 'web', 'index.html'))
+    ? path.join(__dirname, 'gui', 'web', 'index.html')
+    : path.join(__dirname, '..', 'gui', 'web', 'index.html');
+  win.loadFile(guiIndex);
 }
 
 app.whenReady().then(() => {

@@ -3428,7 +3428,9 @@
   /* T41：Electron sidecar 桥——HTTP 拉数据 + 事件轮询，映射到与 QWebChannel 相同的 handlers */
   function bootViaSidecar() {
     function request(path, body, cb) {
-      (body === undefined ? window.sciforgeAPI.get(path) : window.sciforgeAPI.post(path, body)).then(cb);
+      // IPC invoke 已 JSON 解析——统一序列化回字符串，让所有 handler 的 JSON.parse 路径一致
+      (body === undefined ? window.sciforgeAPI.get(path) : window.sciforgeAPI.post(path, body))
+        .then(function (r) { cb(typeof r === 'string' ? r : JSON.stringify(r === undefined ? null : r)); });
     }
     state.backend = {
       sendMessage: function (t) {
@@ -3510,8 +3512,13 @@
 
   function fetchSessions() {
     request('/sessions', undefined, function (r) {
-      var d = null; try { d = r ? JSON.parse(r) : null; } catch (e8) { /* ignore */ }
-      if (d && d.sessions) onSessions(JSON.stringify(d.sessions));
+      var d = r;
+      if (typeof r === 'string') { try { d = JSON.parse(r); } catch (e8) { /* ignore */ } }
+      if (d && d.sessions) {
+        onSessions(JSON.stringify(d.sessions));
+      } else if ((fetchSessions.retries = (fetchSessions.retries || 0) + 1) <= 20) {
+        setTimeout(fetchSessions, 1000);  // sidecar 启动竞态：重试
+      }
     });
   }
 

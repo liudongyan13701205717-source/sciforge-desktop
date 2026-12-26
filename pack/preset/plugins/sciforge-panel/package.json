@@ -1,0 +1,8 @@
+{
+  "name": "sciforge-panel",
+  "version": "1.0.0",
+  "description": "SciForge 科研面板：截稿日历 / 实验台账 / 假设看板，注入每个会话开头",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT"
+}

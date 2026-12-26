@@ -31,7 +31,10 @@ _DESKTOP_SOURCE = "desktop-local"
 def _resource_root() -> Path:
     """资源根：开发态=仓库根；冻结态=exe 同级的 _internal（add-data 落点）。"""
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent / "_internal"
+        base = Path(getattr(sys, "_MEIPASS", ""))  # onefile 解压根
+        if base.is_dir():
+            return base
+        return Path(sys.executable).resolve().parent / "_internal"  # onedir
     return REPO_ROOT
 
 

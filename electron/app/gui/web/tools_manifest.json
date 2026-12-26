@@ -1,0 +1,4168 @@
+{
+  "generated_by": "scripts/gen_tools_manifest.py",
+  "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213",
+  "generated_at": "2026-12-20T11:08:27Z",
+  "count": 176,
+  "tools": [
+    {
+      "name": "reproduce_paper",
+      "group": "复现闭环",
+      "summary": "论文复现五步闭环：解析 PDF → 复现方案 → 生成代码 → 沙箱运行比对 → 产出交付物。",
+      "params": [
+        {
+          "name": "pdf_path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文 PDF 的本地绝对路径。"
+        },
+        {
+          "name": "framework",
+          "type": "str",
+          "required": false,
+          "default": "pytorch",
+          "desc": "生成代码框架，`pytorch` 或 `tensorflow`，默认 pytorch。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "reproduce_status",
+      "group": "复现闭环",
+      "summary": "查询论文复现任务的异步状态与阶段进度。",
+      "params": [
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": ""
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "write_section",
+      "group": "论文写作",
+      "summary": "论文写作助力：按章节引导生成内容（摘要/问题/假设/符号/建模/求解/结果/参考文献/附录）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "section",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "章节名，如 abstract/introduction/problem/assumptions/notation/modeling/solution/results/references/appendix。"
+        },
+        {
+          "name": "prompt",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "该章节的写作引导/要点。"
+        },
+        {
+          "name": "format",
+          "type": "str",
+          "required": false,
+          "default": "latex",
+          "desc": "输出格式，`latex` 或 `markdown`。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "export_document",
+      "group": "论文写作",
+      "summary": "论文写作助力：将已写 doc（markdown）导出为 LaTeX / PDF / docx。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "target",
+          "type": "str",
+          "required": false,
+          "default": "pdf",
+          "desc": "导出目标，`pdf` 或 `docx`（LaTeX 源始终生成）。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "get_deliverables",
+      "group": "其他",
+      "summary": "端到端交付：列出某任务（复现/写作）的交付物清单（图/数据/源码/报告）。",
+      "params": [
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "复现任务 ID（或写作项目 ID，二者其一）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "ideate_paper",
+      "group": "研究线与选题",
+      "summary": "研究起点：由研究方向构思选题，产出研究缺口、候选假设、多视角评审与实验计划。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究方向/主题/关键词。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "inject_results",
+      "group": "研究线与选题",
+      "summary": "将复现任务的真实实验结果并入论文对应章节（实验数据→论文）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "已完成复现闭环的任务 ID。"
+        },
+        {
+          "name": "section",
+          "type": "str",
+          "required": false,
+          "default": "results",
+          "desc": "注入目标章节，`results` 或 `experiments`。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_verdict",
+      "group": "研究线与选题",
+      "summary": "结果分析自旋门：根据复现产物给出 PROCEED/REFINE/PIVOT 决策建议。",
+      "params": [
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "已完成复现闭环的任务 ID。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_plan",
+      "group": "研究线与选题",
+      "summary": "研究计划书：由选题展开成完整研究计划（RQ/假设/目标/贡献/方法/数据/",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究方向/主题/关键词。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/research_plan.*）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "literature_review",
+      "group": "研究线与选题",
+      "summary": "文献综述：基于免 key OpenAlex 检索生成综述框架（代表文献/主题聚类/",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "综述主题/关键词。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/literature_review.*）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "auto_title_abstract",
+      "group": "论文写作",
+      "summary": "标题/摘要/关键词提炼：从已写正文自动生成投稿所需元数据。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/metadata.*）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "peer_review",
+      "group": "评审与质量门",
+      "summary": "模拟同行评审：对已有论文生成结构化审稿意见（novelty/rigor/clarity/",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/peer_review.*）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "venue_suggest",
+      "group": "其他",
+      "summary": "投稿建议：根据主题/关键词推荐目标期刊与会议（内置映射库 + 可选 LLM）。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究方向/主题/关键词。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（产物存 projects/{paper_id}/research/venue_suggest.*）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paper_polish",
+      "group": "论文写作",
+      "summary": "论文润色与检查：对已有正文做质量检查并产出建议。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "mode",
+          "type": "str",
+          "required": false,
+          "default": "completeness",
+          "desc": "检查模式，`completeness`(完整性) / `consistency`(一致性) /`grammar`(语言润色)，默认 completeness。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "compare_metrics",
+      "group": "其他",
+      "summary": "对比表与显著性检验：汇总多个任务/基线的指标序列并做检验。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "tasks",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "一个或多个复现任务 ID（读取各自 results.json 的指标序列）。"
+        },
+        {
+          "name": "baseline",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "作为对照组的任务 ID，默认取 tasks[0]。"
+        },
+        {
+          "name": "metric",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选，仅统计名称含该子串的指标；留空则全部。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "check_novelty",
+      "group": "研究线与选题",
+      "summary": "创新性检查：从标题/摘要抽关键词检索相似工作，给出重叠与候选差异点。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识（需已有 doc.md 或 metadata.json）。"
+        },
+        {
+          "name": "max_papers",
+          "type": "int",
+          "required": false,
+          "default": 8,
+          "desc": "检索的相似论文数量上限，默认 8。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "package_submission",
+      "group": "论文写作",
+      "summary": "投稿材料一键打包：把论文导出物与研究/复现产物打成 zip（含 cover letter）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选，一并打包该复现任务的代码/数据/图表。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_landscape",
+      "group": "研究线与选题",
+      "summary": "引文邻域与热度分析：围绕 DOI 或主题分析热度/年度分布/高被引代表。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "doi_or_topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "目标 DOI（含 10.xxxx）或主题关键词。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "project_memory",
+      "group": "研究线与选题",
+      "summary": "项目进度记账：为论文/项目维护可回溯 timeline（备忘/里程碑/状态）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文/项目标识。"
+        },
+        {
+          "name": "action",
+          "type": "str",
+          "required": false,
+          "default": "read",
+          "desc": "`read`(读取) / `note`(备忘) / `milestone`(里程碑) / `status`(状态)。"
+        },
+        {
+          "name": "note",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "备忘/说明文本。"
+        },
+        {
+          "name": "milestone",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "里程碑标识（如 1.0.0、方案评审）。"
+        },
+        {
+          "name": "status",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "状态描述（如 构思/实验/写作/已投稿/返修）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_code",
+      "group": "评审与质量门",
+      "summary": "复现代化码静态点评：对任务下的 .py 做风格/风险/可复现性检查。",
+      "params": [
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "已生成代码的复现任务 ID。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "science_list_dbs",
+      "group": "科研数据连接器",
+      "summary": "列出当前可用的科学数据库（跨 7 大领域，共 46 个），可按领域筛选。",
+      "params": [
+        {
+          "name": "domain",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选领域筛选，如 literature/proteins/chemistry/genomics/pathways/omics/datasets；留空则列出全部。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "science_search",
+      "group": "科研数据连接器",
+      "summary": "在指定科学数据库中进行关键词检索。",
+      "params": [
+        {
+          "name": "database",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "数据库标识（如 openalex/uniprot/chembl），先用science_list_dbs 查看全部。"
+        },
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索关键词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "返回条数上限，默认 5。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "science_fetch",
+      "group": "科研数据连接器",
+      "summary": "按记录 ID 从指定科学数据库获取单条完整记录。",
+      "params": [
+        {
+          "name": "database",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "数据库标识。"
+        },
+        {
+          "name": "id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "记录 ID（如 P53_HUMAN / 1ABC / W123456789）。"
+        },
+        {
+          "name": "format",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "期望返回格式，留空用默认。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "science_cross_lookup",
+      "group": "科研数据连接器",
+      "summary": "跨多个科学数据库联合查询同一关键词。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索关键词。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "可选，限定查询的数据库列表；留空则全库搜索。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "每个库返回条数上限，默认 5。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "science_batch_search",
+      "group": "科研数据连接器",
+      "summary": "批量跨库检索：在多个数据库上并行执行同一查询并汇总结果。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索关键词。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "可选，要检索的数据库列表；留空则覆盖主要库。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "每个库返回条数上限，默认 10。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "ref_to_bibtex",
+      "group": "引用与文献",
+      "summary": "按 DOI 生成 BibTeX 条目。",
+      "params": [
+        {
+          "name": "doi",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "DOI 标识（含 10.xxxx 前缀）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "batch_ref_export",
+      "group": "引用与文献",
+      "summary": "批量导出参考文献：解析文本中的 DOI/引用，转成 BibTeX 条目。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "一段任意文本，内含一个或多个 DOI 或引用信息。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "recommend_papers",
+      "group": "研究线与选题",
+      "summary": "围绕研究主题推荐论文。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究方向/主题/关键词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "返回条数上限，默认 5。"
+        },
+        {
+          "name": "sources",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "可选来源过滤，留空用默认源。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "run_panel",
+      "group": "评审与质量门",
+      "summary": "多视角同行评审面板（7 席位：field_analyst/eic/methodology_R1/domain_R2/perspective_R3/devils_advocate/editorial_synthesizer）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文全文（必填）。"
+        },
+        {
+          "name": "mode",
+          "type": "str",
+          "required": false,
+          "default": "full",
+          "desc": "运行模式，`full`/`quick`/`re-review`/`methodology_focus`/`calibration`，默认 full。"
+        },
+        {
+          "name": "journal",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "目标期刊名（用于 eic journal-fit），可选。"
+        },
+        {
+          "name": "design",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "研究设计描述（如 \"randomized controlled trial\"），用于 validators 指南选择，可选。"
+        },
+        {
+          "name": "adjudications",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "CRITICAL 裁决字典 {issue_id: adjudication}，adjudication ∈ {addressed, countered, unaddressed, wontfix}。"
+        },
+        {
+          "name": "author_response",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "作者回应文本（re-review 模式用）。"
+        },
+        {
+          "name": "gold_set",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "calibration 模式用的金标准集合 [{text, verdict}, ...]。paper_id / layout: 给定时落盘 projects/{paper_id}/research/review_*."
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": ""
+        },
+        {
+          "name": "layout",
+          "type": "Any",
+          "required": false,
+          "default": null,
+          "desc": ""
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "validate_review_intake",
+      "group": "评审与质量门",
+      "summary": "评审准入门：校验评审请求是否满足本地评审前置条件（fail-closed）。",
+      "params": [
+        {
+          "name": "intake",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "评审请求字典，含 paper_id, mode, authorization, conflict_of_interest, external_services。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "select_reporting_guidelines",
+      "group": "引用与文献",
+      "summary": "按研究设计选择报告指南并做覆盖审计（非计分、带日期）。",
+      "params": [
+        {
+          "name": "design",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究设计描述（如 \"randomized controlled trial\"），空则从 text 前 2000 字探测。"
+        },
+        {
+          "name": "text",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "论文正文（用于覆盖审计）。"
+        },
+        {
+          "name": "as_of",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "审计日期（ISO 格式），缺省取今天。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "validate_claims_evidence",
+      "group": "评审与质量门",
+      "summary": "claim/evidence 对齐矩阵：每条 claim 判定 ALIGNED / PARTIAL / UNSUPPORTED。",
+      "params": [
+        {
+          "name": "claims",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{\"id\", \"text\", \"requires_evidence?\"}] 或纯字符串列表。"
+        },
+        {
+          "name": "evidence",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{\"id\", \"text\"}] 或纯字符串列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_panel_intake",
+      "group": "评审与质量门",
+      "summary": "评审准入门（兼容旧名，等同 validate_review_intake）。",
+      "params": [
+        {
+          "name": "intake",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "同 validate_review_intake。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "select_guidelines",
+      "group": "引用与文献",
+      "summary": "报告指南选择（兼容旧名，等同 select_reporting_guidelines）。",
+      "params": [
+        {
+          "name": "design",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究设计描述。"
+        },
+        {
+          "name": "text",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "论文正文。"
+        },
+        {
+          "name": "as_of",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "审计日期。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "claims_evidence_matrix",
+      "group": "评审与质量门",
+      "summary": "claim/evidence 对齐矩阵（兼容旧名，等同 validate_claims_evidence）。",
+      "params": [
+        {
+          "name": "claims",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "claim 列表。"
+        },
+        {
+          "name": "evidence",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "evidence 列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "verify",
+      "group": "评审与质量门",
+      "summary": "claim→source 核验：解析 doc.md 中 claims + 引文（含锚点），5 类锚点分类，输出 gate_refuse。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待核验文本（doc.md 全文）。"
+        },
+        {
+          "name": "sources",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "可选，外部来源索引 {anchor_key: source_text}。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "gate_2_5",
+      "group": "评审与质量门",
+      "summary": "完整性门 Stage 2.5：代码生成 → 执行之间的完整性门。",
+      "params": [
+        {
+          "name": "context",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "{code, plan}。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "gate_4_5",
+      "group": "评审与质量门",
+      "summary": "完整性门 Stage 4.5：结果 → 论文/交付之间的完整性门。",
+      "params": [
+        {
+          "name": "context",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "{results, runs, claims, doc_text, negative_results}。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "run_gates",
+      "group": "评审与质量门",
+      "summary": "一次性跑两道完整性门（2.5 + 4.5）。",
+      "params": [
+        {
+          "name": "context",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "同时包含 gate_2_5 和 gate_4_5 所需字段。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "request_bypass",
+      "group": "评审与质量门",
+      "summary": "fail-closed bypass：无理由拒绝放行；有理由记录放行。",
+      "params": [
+        {
+          "name": "gate",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "gate_2_5/gate_4_5/run_gates 返回的 gate 字典。"
+        },
+        {
+          "name": "reason",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "放行理由（必填，fail-closed）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "build_passport",
+      "group": "评审与质量门",
+      "summary": "Material Passport（per-run artifact）：含 experiment provenance + claim 审计。",
+      "params": [
+        {
+          "name": "task_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "任务标识。"
+        },
+        {
+          "name": "results",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "实验结果 dict。"
+        },
+        {
+          "name": "runs",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "运行记录列表。"
+        },
+        {
+          "name": "claims",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "claim 列表。"
+        },
+        {
+          "name": "gate_results",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "run_gates 返回的双门结果。"
+        },
+        {
+          "name": "hypothesis",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "初始假设。"
+        },
+        {
+          "name": "negative_results",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "反面证据列表。"
+        },
+        {
+          "name": "doc_text",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "论文全文（用于 claim 审计）。"
+        },
+        {
+          "name": "as_of",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "生成日期（ISO），缺省今天。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "journal_fit",
+      "group": "引用与文献",
+      "summary": "journal-fit 评分：论文与目标期刊/会议的匹配度（领域/体裁/方法/结构/合规）。",
+      "params": [
+        {
+          "name": "paper_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文全文。"
+        },
+        {
+          "name": "venue",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "目标期刊/会议名（如 Nature, Cell, NeurIPS）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "list_disciplines",
+      "group": "学科 registry",
+      "summary": "列出当前注册的学科（自动发现，零注册即可发现）。",
+      "params": [
+        {
+          "name": "domain",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选领域筛选，预留参数（当前忽略，供未来按领域分组）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "get_discipline",
+      "group": "学科 registry",
+      "summary": "获取指定学科的完整配置（结构体裁/引用样式/报告标准/顶刊/单位公式）。",
+      "params": [
+        {
+          "name": "name",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "学科名（如 mathematics, physics, medicine）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "prisma_review",
+      "group": "系统综述",
+      "summary": "PRISMA 系统综述：7 阶段协议（规划→多库检索→筛选→全文评估→主题综合→引文核验→文档生成），带流程计数。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "综述主题（检索查询语句）。"
+        },
+        {
+          "name": "hits",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "预取检索结果（可选，给定则跳过检索阶段）。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "检索库列表（不足 3 个自动补默认库）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "每库检索条数上限，默认 10。"
+        },
+        {
+          "name": "include_keywords",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "title/abstract 纳入关键词（未命中即排除）。"
+        },
+        {
+          "name": "exclude_keywords",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "title/abstract 排除关键词（命中即排除）。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "项目标识（persist=True 时落盘）。"
+        },
+        {
+          "name": "persist",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "是否落盘 prisma.json/md，默认 False。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "convert_citation",
+      "group": "引用与文献",
+      "summary": "引用样式转换：解析 BibTeX 条目并渲染为指定样式。",
+      "params": [
+        {
+          "name": "bibtex",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "BibTeX 条目文本（@article{...} 等）。"
+        },
+        {
+          "name": "style",
+          "type": "str",
+          "required": false,
+          "default": "apa",
+          "desc": "目标样式，可选 apa / chicago-notes / chicago-author-date /mla / ieee / vancouver，默认 apa。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "convert_citation_all",
+      "group": "引用与文献",
+      "summary": "引用样式一键转换：BibTeX → 全部 6 种样式（APA/Chicago×2/MLA/IEEE/Vancouver）。",
+      "params": [
+        {
+          "name": "bibtex",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "BibTeX 条目文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "revision_coach",
+      "group": "论文写作",
+      "summary": "修订教练：评审意见 → 结构化路线图（comment→类型 CRITICAL/MAJOR/MINOR→位置→回应计划）。",
+      "params": [
+        {
+          "name": "comments_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "评审意见原文（多条意见用编号/空行分隔）。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选，给定时落盘 rebuttal_plan.json。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "rebuttal_audit",
+      "group": "论文写作",
+      "summary": "rebuttal 审计：逐条检查 rebuttal 是否回应了每条评审意见（fail-closed）。",
+      "params": [
+        {
+          "name": "rebuttal_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "rebuttal 草稿全文。"
+        },
+        {
+          "name": "comments",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "评审意见原文。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选，给定时落盘 rebuttal_audit.json。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "detect_style",
+      "group": "论文写作",
+      "summary": "机器文风检测：hedging 密度 + 模板化句式 + 空洞连接词 → 0-100 分 + 证据列表。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待检文本（论文正文或章节）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "claim_strength",
+      "group": "论文写作",
+      "summary": "claim-strength ladder：检测表述强度（associated<predicts<causes）与无授权的强度上移。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待检文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "calibrate_style",
+      "group": "论文写作",
+      "summary": "风格校准：从已有正文学习作者声音画像（句长分布/用词偏好/结构习惯）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "已有正文（如 doc.md 全文）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "score_style_text",
+      "group": "论文写作",
+      "summary": "文风评分：新文本与作者画像的相似度（0-100，越高越接近作者声音）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待评文本。"
+        },
+        {
+          "name": "profile",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "calibrate_style 产出的画像 dict。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "verify_citation",
+      "group": "评审与质量门",
+      "summary": "引用核验：核验单个 DOI 是否真实存在（Crossref）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "doi",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待核验的 DOI（如 \"10.1038/s41586-020-2649-2\"）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "verify_claim",
+      "group": "评审与质量门",
+      "summary": "主张核验：检索 OpenAlex 支持证据并判定 SUPPORTED/PARTIAL/UNSUPPORTED。离线可用、免 key。",
+      "params": [
+        {
+          "name": "claim",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待核验的主张/论断文本。"
+        },
+        {
+          "name": "topic",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "检索主题（为空时用 claim 前 80 字符）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "verify_reference_list",
+      "group": "评审与质量门",
+      "summary": "批量引用核验：逐条核验参考文献 DOI。离线可用、免 key。",
+      "params": [
+        {
+          "name": "refs",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "DOI 字符串列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paper_metadata",
+      "group": "论文写作",
+      "summary": "论文元数据：经 Crossref 获取标题/作者/年份/期刊/摘要。离线可用、免 key。",
+      "params": [
+        {
+          "name": "doi",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文 DOI。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_graph",
+      "group": "引用与文献",
+      "summary": "引用图谱：经 OpenAlex 获取被引数与参考文献。离线可用、免 key。",
+      "params": [
+        {
+          "name": "doi",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文 DOI。"
+        },
+        {
+          "name": "depth",
+          "type": "int",
+          "required": false,
+          "default": 1,
+          "desc": "展开深度（当前实现仅一层）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "download_paper_pdf",
+      "group": "引用与文献",
+      "summary": "论文 PDF 下载：经 OpenAlex OA 定位并下载开放获取 PDF。离线可用、免 key。",
+      "params": [
+        {
+          "name": "doi",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文 DOI。"
+        },
+        {
+          "name": "out_dir",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "保存目录（默认当前目录）。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "scout_topic",
+      "group": "研究线与选题",
+      "summary": "主题侦察：多源聚合检索 + 去重 + 评分排序（被引/新近度/关键词）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索主题/关键词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "每源检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "scout_compare",
+      "group": "研究线与选题",
+      "summary": "主题对比：多主题横向对比（按命中数降序）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "topics",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "主题列表。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "每主题检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "rag_answer",
+      "group": "研究线与选题",
+      "summary": "检索增强问答：检索相关文献并用本地模板合成答案（无 LLM）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "question",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "用户问题。"
+        },
+        {
+          "name": "topic",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "检索主题（为空时用问题前 80 字符）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "rag_sources",
+      "group": "研究线与选题",
+      "summary": "RAG 来源：仅检索并排序相关来源（按被引降序）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "question",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索问题/主题。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "find_code_for_paper",
+      "group": "研究线与选题",
+      "summary": "论文找代码：定位论文并检索关联代码/数据集（HuggingFace/Zenodo）。离线可用、免 key。",
+      "params": [
+        {
+          "name": "title",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文标题。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "代码检索条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "link_papers_to_code",
+      "group": "研究线与选题",
+      "summary": "主题找代码：主题论文批量关联代码/数据集。离线可用、免 key。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索主题。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "论文条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "retraction_watch",
+      "group": "监测与分流",
+      "summary": "撤稿/更正监测 + 信任评分：检测一组文献是否已被撤稿或更正，并给可解释信任分。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "records",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "DOI 字符串、标题字符串或 {doi,title} dict 的列表。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "可选数据源白名单（联网时用）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_context",
+      "group": "监测与分流",
+      "summary": "引文上下文立场分类：判定每条引注是支持 / 对比 / 提及，附触发线索与置信度。",
+      "params": [
+        {
+          "name": "sentences",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "含 [..] 引注标记的句子或段落列表。"
+        },
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选项目标识（提供则持久化报告）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "evidence_alert",
+      "group": "监测与分流",
+      "summary": "证据流监测：把已存检索式变成自更新告警，返回本次新增命中。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "query",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "检索式（alert_id 为空时用于创建监测）。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "数据源白名单。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 25,
+          "desc": "单轮条数上限。"
+        },
+        {
+          "name": "alert_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "既有监测 id（运行既有监测时传入）。"
+        },
+        {
+          "name": "enabled",
+          "type": "bool",
+          "required": false,
+          "default": null,
+          "desc": "传 False 停用该监测。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "discovery_curve",
+      "group": "监测与分流",
+      "summary": "迭代发现曲线 + 停止判据：逐轮检索，输出累计曲线与可辩护的饱和终止规则。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索式。"
+        },
+        {
+          "name": "databases",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "数据源白名单。"
+        },
+        {
+          "name": "max_rounds",
+          "type": "int",
+          "required": false,
+          "default": 8,
+          "desc": "轮数上限。"
+        },
+        {
+          "name": "min_new_per_round",
+          "type": "int",
+          "required": false,
+          "default": 3,
+          "desc": "每轮新增下限（连续 2 轮低于即判定 plateau）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 25,
+          "desc": "单轮条数上限。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "credibility_score",
+      "group": "监测与分流",
+      "summary": "引文可信度评分：载体质量 × 引用度 × 诚信记录 × 字段完备性，附可复算 breakdown。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "records",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献 dict 列表（title/doi/venue/cited_by/year/authors/status）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "blinded_screening",
+      "group": "评审与质量门",
+      "summary": "双盲独立筛选 + 冲突裁决：多筛选人 κ 一致性、冲突清单与第三方终裁。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "records",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{\"id\",\"title\",\"decisions\":[...]}] 形式。"
+        },
+        {
+          "name": "reviewer_names",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "筛选人名（用于报告标签）。"
+        },
+        {
+          "name": "adjudications",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{\"<id>\": \"include\"|\"exclude\"} 终裁。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "grounded_compose",
+      "group": "证据权重与源约束",
+      "summary": "源约束写作：按大纲从来源生成草稿，并审计每句是否绑定来源 span（有违规则阻断）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "sources",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "来源列表（{id, span/text} 或字符串）。"
+        },
+        {
+          "name": "outline",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "[[\"小节标题\", [句子/素材...]], ...]；缺省按来源逐条生成。"
+        },
+        {
+          "name": "text",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "直接审计既有正文（提供则跳过 draft，只做 audit）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "screening_audit",
+      "group": "评审与质量门",
+      "summary": "筛选决定审计日志：盲筛 κ + 冲突 + 终裁，导出可引用的 JSON/Markdown。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "records",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{\"id\",\"title\",\"decisions\":[...]}]。"
+        },
+        {
+          "name": "reviewer_names",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "筛选人名。"
+        },
+        {
+          "name": "adjudications",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{\"<id>\": \"include\"|\"exclude\"} 终裁。"
+        },
+        {
+          "name": "round_id",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "轮次标识（用于审计日志）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "evidence_grade",
+      "group": "证据权重与源约束",
+      "summary": "证据权重层：RoB2/ROBINS-I 偏倚汇总 + GRADE 确定性分级（降级/升级因素可复算）。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "outcomes",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{outcome, design, downgrades, upgrades}]。"
+        },
+        {
+          "name": "rob",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{\"tool\": \"rob2\"|\"robins-i\", \"domains\": {\"D1_...\": \"y\"|\"py\"|\"pn\"|\"n\"|\"ni\"}}。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "screening_triage",
+      "group": "评审与质量门",
+      "summary": "主动学习式筛选分流：按启发式信息量排「先看谁」，并给饱和提示。",
+      "params": [
+        {
+          "name": "paper_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "项目标识。"
+        },
+        {
+          "name": "records",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{\"id\",\"title\",\"abstract\",\"doi\",\"cited_by\",\"year\",\"decisions\"}]。"
+        },
+        {
+          "name": "saturation_window",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "连续排除多少条触发饱和提示。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "read",
+      "group": "通用能力",
+      "summary": "读文件或目录（OpenCode read 语义）。",
+      "params": [
+        {
+          "name": "path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文件或目录路径。"
+        },
+        {
+          "name": "offset",
+          "type": "int",
+          "required": false,
+          "default": 1,
+          "desc": "起始行/条目（1 基），默认 1。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 2000,
+          "desc": "最大行数/条目数（默认且上限 2000）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "write",
+      "group": "通用能力",
+      "summary": "写文件到本地文件系统，已存在则覆盖（OpenCode write 语义）。",
+      "params": [
+        {
+          "name": "path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "目标文件路径。"
+        },
+        {
+          "name": "content",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "要写入的内容。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "edit",
+      "group": "通用能力",
+      "summary": "精确查找替换文件内容（OpenCode edit 语义）。",
+      "params": [
+        {
+          "name": "path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "要编辑的文件。"
+        },
+        {
+          "name": "old_string",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "查找并替换的精确文本。"
+        },
+        {
+          "name": "new_string",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "替换为的文本（必须与 old_string 不同）。"
+        },
+        {
+          "name": "replace_all",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "替换全部出现；默认 false（要求唯一命中）。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "shell",
+      "group": "通用能力",
+      "summary": "执行 shell 命令（OpenCode shell 语义；需审批）。",
+      "params": [
+        {
+          "name": "command",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "shell 命令串。"
+        },
+        {
+          "name": "workdir",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "工作目录；默认当前目录。尽量在此参数指定而非命令内 cd。"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "int",
+          "required": false,
+          "default": 120000,
+          "desc": "超时毫秒（1000-600000），默认 120000。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "glob",
+      "group": "通用能力",
+      "summary": "按 glob 模式匹配文件（OpenCode glob 语义；`**` 跨层级）。",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "glob 模式（如 \"**/*.ts\"）。"
+        },
+        {
+          "name": "path",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "搜索目录；默认当前目录。"
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "包含隐藏文件/目录（默认 false）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 100,
+          "desc": "最大返回数（默认 100，上限 1000）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "grep",
+      "group": "通用能力",
+      "summary": "递归搜索文件内容，正则或字面量（OpenCode grep 语义）。",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "正则或字面文本。"
+        },
+        {
+          "name": "path",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "搜索的文件或目录；默认当前目录。"
+        },
+        {
+          "name": "include",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "文件名 glob 过滤（如 \"*.py\" 或 \"*.{ts,tsx}\"）。"
+        },
+        {
+          "name": "literal",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "true 时按字面量匹配（默认 false）。"
+        },
+        {
+          "name": "case_sensitive",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "大小写敏感（默认 false）。"
+        },
+        {
+          "name": "context",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "desc": "每条命中附带上下文行数（0-5，默认 0）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "web_fetch",
+      "group": "通用能力",
+      "summary": "抓取 http(s) URL，返回 Markdown/纯文本/HTML（OpenCode webfetch 语义）。",
+      "params": [
+        {
+          "name": "url",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "HTTP/HTTPS URL。"
+        },
+        {
+          "name": "timeout",
+          "type": "int",
+          "required": false,
+          "default": 30,
+          "desc": "超时秒数（5-120），默认 30。"
+        },
+        {
+          "name": "format",
+          "type": "str",
+          "required": false,
+          "default": "markdown",
+          "desc": "text / markdown / html，默认 markdown。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "web_search",
+      "group": "通用能力",
+      "summary": "通用网页搜索（OpenCode websearch 语义；DuckDuckGo 免 key 兜底）。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "搜索关键词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 8,
+          "desc": "结果上限 1-20，默认 8。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "skill_list",
+      "group": "研究工作台",
+      "summary": "列出已安装 Skill（~/.sciforge-desktop/skills/；桌面 skill_install 安装）。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "skill_read",
+      "group": "研究工作台",
+      "summary": "读取已安装 Skill 的 SKILL.md 全文（含 frontmatter），供按需加载流程。",
+      "params": [
+        {
+          "name": "name",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "Skill 名（见 skill_list）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "bibtex_import",
+      "group": "研究工作台",
+      "summary": "解析 BibTeX 文本（Zotero/文献管理器导出的 .bib）→ 文献卡片列表。",
+      "params": [
+        {
+          "name": "bibtex_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": ".bib 文件内容（可多条目）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_align",
+      "group": "研究工作台",
+      "summary": "审稿意见与原文逐句对照：每条意见 → 最相关原句 + 行号 + 重合度。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文全文。"
+        },
+        {
+          "name": "comments",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "审稿意见列表（字符串或 {text} 对象数组）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "csl_json_import",
+      "group": "研究工作台",
+      "summary": "导入 Zotero CSL JSON → 文献卡片（补齐 bibtex_import 的另一半格式）。",
+      "params": [
+        {
+          "name": "csl_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "CSL JSON 文本（数组或单对象）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "archive_search",
+      "group": "研究工作台",
+      "summary": "统一研究档案检索：跨会话、课题时间线、文献卡片、Skill 四类存储。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索关键词。"
+        },
+        {
+          "name": "sessions",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "[{name, messages: [{text, ts}]}]（可选）。"
+        },
+        {
+          "name": "projects",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "[{name, timeline: [{name, text, result, ts}]}]（可选）。"
+        },
+        {
+          "name": "lit_cards",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "[{title, authors, year, venue, doi}]（可选）。"
+        },
+        {
+          "name": "skills",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "[{name, description}]（可选）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 30,
+          "desc": "命中上限，默认 30。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "project_report",
+      "group": "研究工作台",
+      "summary": "课题 → 结题报告骨架（Markdown）：时间线汇总、工具使用、验证率、产出清单。",
+      "params": [
+        {
+          "name": "project",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "{name, data: {timeline: [{t, name, ok, text, ts}]}}（课题文档）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "lit_merge",
+      "group": "研究工作台",
+      "summary": "文献卡片去重合并：DOI 相同或标题归一化相同视为同条，字段取并集。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表（与文献卡片库同构）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_pipeline",
+      "group": "开题与排期",
+      "summary": "开题编排：topic + 本地语料 → 研究简报（代表文献/年份覆盖/缺口/建议工具链）。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究主题。"
+        },
+        {
+          "name": "corpus",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{lit_cards: [...], notes: [str]}（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_extract",
+      "group": "实验与数据",
+      "summary": "从论文文本的 References 段提取结构化引文（[n] 编号行）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文全文或 References 段（PDF 复制粘贴即可）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "text_overlap",
+      "group": "实验与数据",
+      "summary": "两段文本重合检测：3-gram Jaccard/Dice + 公共片段（自查重复率/审稿比对）。",
+      "params": [
+        {
+          "name": "a",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文本 A。"
+        },
+        {
+          "name": "b",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文本 B。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "gantt_plan",
+      "group": "开题与排期",
+      "summary": "研究排期：任务/里程碑 → 甘特网格（周刻度，串行铺排）。",
+      "params": [
+        {
+          "name": "tasks",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{name, weeks, milestone?}]。"
+        },
+        {
+          "name": "start",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "起始日 YYYY-MM-DD（默认今天）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "hypothesis_list",
+      "group": "开题与排期",
+      "summary": "列出全部科研假设及其证据与状态。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "hypothesis_update",
+      "group": "开题与排期",
+      "summary": "登记/更新科研假设（status ∈ proposed/testing/supported/refuted，证据追加）。",
+      "params": [
+        {
+          "name": "hid",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "假设 ID（如 H1）。"
+        },
+        {
+          "name": "statement",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "假设陈述（新登记时必填）。"
+        },
+        {
+          "name": "status",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "状态（可选）。"
+        },
+        {
+          "name": "evidence",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "追加的证据描述（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "data_profile",
+      "group": "实验与数据",
+      "summary": "CSV 数据体检：列类型/缺失率/数值摘要/恒定列警告。",
+      "params": [
+        {
+          "name": "csv_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "CSV 文本（含表头）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "experiment_log",
+      "group": "实验与数据",
+      "summary": "登记一次实验（参数/结果/指标 → JSONL 台账，可对比可导出）。",
+      "params": [
+        {
+          "name": "name",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "实验名。"
+        },
+        {
+          "name": "params",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "参数 dict（可选）。"
+        },
+        {
+          "name": "result",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "结论一句话（可选）。"
+        },
+        {
+          "name": "metrics",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "指标 dict（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "experiment_list",
+      "group": "实验与数据",
+      "summary": "实验台账列表（可按实验名过滤，最近 50 条）。",
+      "params": [
+        {
+          "name": "name",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": ""
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "df_to_latex",
+      "group": "实验与数据",
+      "summary": "CSV → LaTeX booktabs 表格（论文表格一键生成）。",
+      "params": [
+        {
+          "name": "csv_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "CSV 文本（首行表头）。"
+        },
+        {
+          "name": "caption",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "表题（可选）。"
+        },
+        {
+          "name": "label",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "LaTeX label（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "email_draft",
+      "group": "开题与排期",
+      "summary": "学术邮件草稿骨架：submission（投稿信）/ rebuttal（回复审稿）/ collaboration（合作邀约）。",
+      "params": [
+        {
+          "name": "kind",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "邮件类型。"
+        },
+        {
+          "name": "title",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "论文题目/方向（可选）。"
+        },
+        {
+          "name": "venue",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "期刊或会议（可选）。"
+        },
+        {
+          "name": "context",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "背景说明（可选）。"
+        },
+        {
+          "name": "name",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "署名（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "abstract_check",
+      "group": "开题与排期",
+      "summary": "摘要体检：字数/超长句/被动语态/贡献陈述缺失检查。",
+      "params": [
+        {
+          "name": "abstract",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "摘要文本。"
+        },
+        {
+          "name": "word_limit",
+          "type": "int",
+          "required": false,
+          "default": 250,
+          "desc": "字数上限，默认 250。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "deadline_add",
+      "group": "开题与排期",
+      "summary": "登记投稿截止日（YYYY-MM-DD），返回含倒计时的完整清单。",
+      "params": [
+        {
+          "name": "venue",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "期刊/会议名。"
+        },
+        {
+          "name": "deadline",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "截止日。"
+        },
+        {
+          "name": "note",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "备注（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "deadline_list",
+      "group": "开题与排期",
+      "summary": "截稿日清单（按剩余天数排序，含 today）。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "arxiv_search",
+      "group": "真实接入",
+      "summary": "arXiv 官方 API 检索（免费无 key；需真实网络）。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "结果上限 1-20，默认 5。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "zotero_local",
+      "group": "真实接入",
+      "summary": "连接本机 Zotero 桌面客户端（localhost:23119）拉取最近文献条目。",
+      "params": [
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 20,
+          "desc": "条目上限 1-100，默认 20。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "zotero_save",
+      "group": "真实接入",
+      "summary": "把文献条目写回本机 Zotero 库（connector API；需 Zotero 桌面端启动）。",
+      "params": [
+        {
+          "name": "items",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{title, authors, year, doi, url}]（与文献卡片同构）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "arxiv_download",
+      "group": "真实接入",
+      "summary": "下载 arXiv PDF 到本地 papers 目录（路径可接 parse/reproduce 链路）。",
+      "params": [
+        {
+          "name": "url_or_id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "arXiv ID（2401.12345）或含 ID 的 URL。"
+        },
+        {
+          "name": "save_dir",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "保存目录（默认 ~/.sciforge-desktop/papers/）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "experiment_compare",
+      "group": "真实接入",
+      "summary": "实验对比报告：台账各实验最近一次 metrics → Markdown 对比表。",
+      "params": [
+        {
+          "name": "names",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "要对比的实验名列表（缺省=全部）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "arxiv_pipeline",
+      "group": "真实接入",
+      "summary": "一键链：arXiv 检索 →（可选）下载第一篇 PDF → 结果可接 parse/引用提取。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索词。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 5,
+          "desc": "结果上限 1-20，默认 5。"
+        },
+        {
+          "name": "download_top",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "是否下载第一篇 PDF（默认 false）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "experiment_report",
+      "group": "真实接入",
+      "summary": "实验报告：对比表 + 趋势数据（每次 run 的指标时间序列，供画曲线）。",
+      "params": [
+        {
+          "name": "names",
+          "type": "list",
+          "required": false,
+          "default": null,
+          "desc": "实验名列表（缺省=全部）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "zotero_status",
+      "group": "真实接入",
+      "summary": "双向同步状态：比对工作台卡片与 Zotero 库（DOI/标题），标记已同步项。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "工作台文献卡片列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_sprint",
+      "group": "交付与冲刺",
+      "summary": "研究冲刺编排：pipeline 简报 + 排期骨架 + 行动清单，一次给出可执行开题包。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究主题。"
+        },
+        {
+          "name": "corpus",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{lit_cards, notes}（可选）。"
+        },
+        {
+          "name": "weeks",
+          "type": "int",
+          "required": false,
+          "default": 12,
+          "desc": "冲刺总周数，默认 12。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "report_export",
+      "group": "交付与冲刺",
+      "summary": "把 Markdown 报告落盘为 .md / .html（html 带样式，双击即看）。",
+      "params": [
+        {
+          "name": "markdown",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "报告 Markdown 全文。"
+        },
+        {
+          "name": "filename",
+          "type": "str",
+          "required": false,
+          "default": "report",
+          "desc": "文件名主干（默认 report）。"
+        },
+        {
+          "name": "fmt",
+          "type": "str",
+          "required": false,
+          "default": "html",
+          "desc": "md 或 html，默认 html。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "md_to_latex",
+      "group": "交付与冲刺",
+      "summary": "Markdown 报告 → LaTeX 全文（article 骨架：节/列表/强调，UTF8 中文）。",
+      "params": [
+        {
+          "name": "markdown",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "报告 Markdown 全文。"
+        },
+        {
+          "name": "title",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "文档标题（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "perf_stats",
+      "group": "交付与冲刺",
+      "summary": "工具调用性能档案（各工具次数/平均耗时/最大耗时/错误数；桌面端自动记录）。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "papers_list",
+      "group": "交付与冲刺",
+      "summary": "列出已下载的 arXiv PDF（~/.sciforge-desktop/papers/，供 parse/reproduce 选取）。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "bm25_search",
+      "group": "文献智能",
+      "summary": "BM25 文献语义检索（词频饱和+长度归一，强于子串匹配）。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "检索词（可多词）。"
+        },
+        {
+          "name": "documents",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{id, text, ...任意元数据}]。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "命中上限，默认 10。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_network",
+      "group": "文献智能",
+      "summary": "引用网络：卡片间共享作者/标题词重合 → 边；按连接度排核心文献。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{title, authors, year, doi}]。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_gaps",
+      "group": "文献智能",
+      "summary": "多维度缺口分析：年份断层/关键词盲区/来源单一/综述缺失。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "研究主题。"
+        },
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "overlap_matrix",
+      "group": "文献智能",
+      "summary": "N 篇文本两两 3-gram 重合矩阵（≤12 篇），高重合对预警。",
+      "params": [
+        {
+          "name": "texts",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文本数组。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "t_test",
+      "group": "统计分析",
+      "summary": "Welch/配对 t 检验 + Cohen's d 效应量（实验台账外的快速显著性判断）。",
+      "params": [
+        {
+          "name": "a",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "第一组数值。"
+        },
+        {
+          "name": "b",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "第二组数值。"
+        },
+        {
+          "name": "paired",
+          "type": "bool",
+          "required": false,
+          "default": false,
+          "desc": "配对检验（等长），默认 false。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "disambiguate_authors",
+      "group": "统计分析",
+      "summary": "作者消歧：姓+名首字母归一分簇，配合论文与年份跨度。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "trend_analysis",
+      "group": "统计分析",
+      "summary": "时序趋势：语料按年的高频词 + 新兴词（近两年首现）+ 衰退词（早期后消失）。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表（需覆盖 ≥2 个年份）。"
+        },
+        {
+          "name": "top_n",
+          "type": "int",
+          "required": false,
+          "default": 8,
+          "desc": "每年取前 N 高频词，默认 8。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_draft",
+      "group": "统计分析",
+      "summary": "综述自动初稿：词共现聚类分主题 → 各节代表文献 + 引用嵌入（人工改写基底）。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "综述主题。"
+        },
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片（≥3 篇）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paper_pipeline",
+      "group": "统计分析",
+      "summary": "PDF 一键链：解析（标题/作者/分节）→ References 引文提取 → 结构化产出。",
+      "params": [
+        {
+          "name": "pdf_path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "本地 PDF 路径（可来自 papers_list/arxiv_download）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "keyword_extract",
+      "group": "写作质检",
+      "summary": "TF-IDF 风格关键词抽取（单文档，报告/摘要用）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        },
+        {
+          "name": "top_n",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "关键词上限，默认 10。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "readability",
+      "group": "通用能力",
+      "summary": "可读性体检：句长分布/段落结构/长句比例/中英占比 + 改进建议。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "citation_density",
+      "group": "写作质检",
+      "summary": "逐段引用密度：找出无引用的长段落（审稿自查）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文（空行分段）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "corpus_stats",
+      "group": "写作质检",
+      "summary": "文献库全景统计：年份分布 / venue Top / 作者 Top / 类型分布。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "pdf_sections",
+      "group": "写作质检",
+      "summary": "PDF → 分节全文（阅读模式数据源）：标题/作者/各节文本与词数。",
+      "params": [
+        {
+          "name": "pdf_path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "本地 PDF 路径。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "sentence_diff",
+      "group": "其他",
+      "summary": "两版本文本逐句对照：新增/删除/修改清单（改稿对照）。",
+      "params": [
+        {
+          "name": "old",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "旧版文本。"
+        },
+        {
+          "name": "new",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "新版文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "venue_match",
+      "group": "其他",
+      "summary": "论文 → 候选 venue 匹配评分（标题+摘要词与 venue 定位词重合）。",
+      "params": [
+        {
+          "name": "title",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文标题。"
+        },
+        {
+          "name": "abstract",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "摘要。"
+        },
+        {
+          "name": "venues",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{name, keywords: [..]}]。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "terminology_check",
+      "group": "其他",
+      "summary": "术语一致性：同一概念的多种写法检测（连字符/大小写/单复数变体）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "ref_format_check",
+      "group": "其他",
+      "summary": "参考文献格式一致性：编号断档/缺年份/作者风格混杂。",
+      "params": [
+        {
+          "name": "references_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "References 段文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "outline_compare",
+      "group": "其他",
+      "summary": "大纲 vs 实际文章比对：缺写章节/计划外章节/覆盖率。",
+      "params": [
+        {
+          "name": "outline",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "计划章节名列表。"
+        },
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "正文（# 标题行识别章节）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "claims_extractor",
+      "group": "审稿辅助",
+      "summary": "从文本抽取可检验论断清单（claim 句 + 类型 + 可检验性粗判）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "conflict_check",
+      "group": "审稿辅助",
+      "summary": "利益冲突（COI）声明检查：声明存在性/资助说明/缺项。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "论文相关段落（含 COI/Acknowledgement）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "author_profile",
+      "group": "文献智能·深度",
+      "summary": "作者全景：指定作者的论文/年份跨度/合作者 Top/venue 分布。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表。"
+        },
+        {
+          "name": "author",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "作者名（模糊匹配）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "coauthor_graph",
+      "group": "文献智能·深度",
+      "summary": "合作者网络：作者节点+合著边（权重=合著次数）。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片列表。"
+        },
+        {
+          "name": "top_n",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "Top 合作对数量，默认 10。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "title_suggest",
+      "group": "文献智能·深度",
+      "summary": "标题生成建议：关键词 + 学术标题模式模板（6 条）。",
+      "params": [
+        {
+          "name": "keywords",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "关键词列表（≥2）。"
+        },
+        {
+          "name": "task",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "应用任务（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "bibtex_validate",
+      "group": "文献智能·深度",
+      "summary": "BibTeX 校验：必填字段（按类型）/重复 key。",
+      "params": [
+        {
+          "name": "bibtex_text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": ".bib 内容。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "doi_validate",
+      "group": "文献智能·深度",
+      "summary": "DOI 格式与前缀 checksum 校验（批量）。",
+      "params": [
+        {
+          "name": "dois",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "DOI 列表。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "url_check",
+      "group": "文献智能·深度",
+      "summary": "批量 URL 有效性检查（需真实网络）。",
+      "params": [
+        {
+          "name": "urls",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "URL 列表（≤30）。"
+        },
+        {
+          "name": "timeout",
+          "type": "int",
+          "required": false,
+          "default": 15,
+          "desc": "单个超时秒，默认 15。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "word_freq_compare",
+      "group": "文献智能·深度",
+      "summary": "两文本词汇分布差异：各自独有高频词。",
+      "params": [
+        {
+          "name": "a",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文本 A。"
+        },
+        {
+          "name": "b",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文本 B。"
+        },
+        {
+          "name": "top_n",
+          "type": "int",
+          "required": false,
+          "default": 10,
+          "desc": "各取前 N，默认 10。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paragraph_flow",
+      "group": "文献智能·深度",
+      "summary": "段间衔接：衔接词密度 + 段落长度方差（结构流畅度）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文（空行分段）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "limit_check",
+      "group": "文献智能·深度",
+      "summary": "期刊限制 vs 实际：摘要字数/图数/文献数核对。",
+      "params": [
+        {
+          "name": "abstract_words",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "desc": "实际摘要词数。"
+        },
+        {
+          "name": "figures",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "desc": "实际图数。"
+        },
+        {
+          "name": "references",
+          "type": "int",
+          "required": false,
+          "default": 0,
+          "desc": "实际文献数。"
+        },
+        {
+          "name": "limits",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{abstract_words, figures, references}（默认 250/8/60）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "author_contributions",
+      "group": "文献智能·深度",
+      "summary": "CRediT 作者贡献声明骨架（14 角色，人工确认）。",
+      "params": [
+        {
+          "name": "authors",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "作者列表。"
+        },
+        {
+          "name": "roles_hint",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "{作者: [角色]}（可选，默认 Investigation）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "data_statement",
+      "group": "分析与质检·进阶",
+      "summary": "数据可用性声明骨架（公开/按需提供）。",
+      "params": [
+        {
+          "name": "has_public",
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "desc": ""
+        },
+        {
+          "name": "repo_url",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": ""
+        },
+        {
+          "name": "contact",
+          "type": "str",
+          "required": false,
+          "default": "corresponding author",
+          "desc": ""
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "code_availability",
+      "group": "分析与质检·进阶",
+      "summary": "代码可用性声明骨架。",
+      "params": [
+        {
+          "name": "has_code",
+          "type": "bool",
+          "required": false,
+          "default": true,
+          "desc": ""
+        },
+        {
+          "name": "repo_url",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": ""
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "rebuttal_tracker",
+      "group": "分析与质检·进阶",
+      "summary": "审稿意见逐条跟踪骨架（R{n}-{m} 编号 + 状态 + markdown）。",
+      "params": [
+        {
+          "name": "reviews",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[\"审稿人1意见文本\", ...] 或 [{text}]。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "figure_inventory",
+      "group": "分析与质检·进阶",
+      "summary": "图表清单：正文 Figure/Table 提及位置核对。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "正文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "acronym_check",
+      "group": "分析与质检·进阶",
+      "summary": "缩写首次定义检查：未定义即用的缩写清单。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "正文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "self_citation_rate",
+      "group": "分析与质检·进阶",
+      "summary": "自引率（基于卡片 cited_authors 字段粗算）。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片（含 cited_authors 字段时才有效）。"
+        },
+        {
+          "name": "author",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "目标作者。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paraphrase_check",
+      "group": "分析与质检·进阶",
+      "summary": "同义改写检测：句对相似度（疑似改写区间判定）。",
+      "params": [
+        {
+          "name": "sent_pairs",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{a, b}]。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "structure_suggest",
+      "group": "分析与质检·进阶",
+      "summary": "段落 PEEL 结构建议（Point/Evidence/Explanation/Link）。",
+      "params": [
+        {
+          "name": "paragraph",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "段落文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "pdf_table_extract",
+      "group": "分析与质检·进阶",
+      "summary": "PDF 表格启发式提取（多列数字行块）。",
+      "params": [
+        {
+          "name": "pdf_path",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "本地 PDF。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "venue_stats",
+      "group": "分析与质检·进阶",
+      "summary": "单 venue 概览：发文量/主题词/作者。",
+      "params": [
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片。"
+        },
+        {
+          "name": "venue",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "期刊/会议名（模糊匹配）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "topic_outline",
+      "group": "分析与质检·进阶",
+      "summary": "主题 → 综述大纲骨架（基于语料聚类 + 通用结构）。",
+      "params": [
+        {
+          "name": "topic",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "主题。"
+        },
+        {
+          "name": "cards",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "文献卡片。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "polish_suggest",
+      "group": "分析与质检·进阶",
+      "summary": "改写建议清单：被动语态/超长句/模糊词。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "paper_notes",
+      "group": "阅读与跟踪",
+      "summary": "阅读笔记（按论文键存储）：list/add/del。",
+      "params": [
+        {
+          "name": "action",
+          "type": "str",
+          "required": false,
+          "default": "list",
+          "desc": "list / add / del。"
+        },
+        {
+          "name": "paper",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "论文键（arXiv ID 或标题）。"
+        },
+        {
+          "name": "note",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "笔记内容（add 时必填）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "todo_from_text",
+      "group": "阅读与跟踪",
+      "summary": "从文本提取任务清单（TODO/待办/下一步/建议 行动项）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "gap_to_search",
+      "group": "阅读与跟踪",
+      "summary": "缺口 → 检索查询生成（每缺口产 2 条检索式：英文+中文）。",
+      "params": [
+        {
+          "name": "gaps",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "缺口列表（字符串或 {gap}）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "deadlines_from_text",
+      "group": "阅读与跟踪",
+      "summary": "从文本提取截稿日（YYYY-MM-DD + 上下文 venue 识别）。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "原文（CFP/邮件/日程）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "experiment_matrix",
+      "group": "阅读与跟踪",
+      "summary": "实验参数网格：base × grid 笛卡尔积 → 实验清单（≤200 组）。",
+      "params": [
+        {
+          "name": "base",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "基础参数。"
+        },
+        {
+          "name": "grid",
+          "type": "dict",
+          "required": true,
+          "default": null,
+          "desc": "{参数: [取值...]}。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_score_summary",
+      "group": "阅读与跟踪",
+      "summary": "多审稿人评分汇总：各维度均值/区间/共识判定。",
+      "params": [
+        {
+          "name": "scores",
+          "type": "list",
+          "required": true,
+          "default": null,
+          "desc": "[{scores: {维度: 分}}]。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_templates",
+      "group": "研究工作台",
+      "summary": "列出内置科研模板（综述/实证/方法/复现/开题/预注册），含章节骨架与引导消息。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "research_template",
+      "group": "研究工作台",
+      "summary": "取单个科研模板的完整内容（章节骨架 + 引导消息）。",
+      "params": [
+        {
+          "name": "id",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "模板 id（见 research_templates）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "latex_outline",
+      "group": "研究工作台",
+      "summary": "提取 LaTeX 源码的章节结构大纲（section/subsection/subsubsection，带行号）。",
+      "params": [
+        {
+          "name": "tex",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "LaTeX 源码文本。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "bibtex_from_metadata",
+      "group": "研究工作台",
+      "summary": "由文献元数据生成 BibTeX 条目（最小合法 @article/@misc，缺字段兜底）。",
+      "params": [
+        {
+          "name": "title",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "文献标题。"
+        },
+        {
+          "name": "doi",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "DOI（可选）。"
+        },
+        {
+          "name": "authors",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "作者串（可选，\"and\" 分隔）。"
+        },
+        {
+          "name": "year",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "年份（可选）。"
+        },
+        {
+          "name": "venue",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "期刊/会议名（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "review_prompt",
+      "group": "研究工作台",
+      "summary": "生成「深度审稿」提示词：全文（>32k 截断）+ 本地双视角预分析，供 LLM 接续分析。",
+      "params": [
+        {
+          "name": "text",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "待审全文。"
+        },
+        {
+          "name": "claim_strength",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "claim_strength 工具的返回（可选）。"
+        },
+        {
+          "name": "detect_style",
+          "type": "dict",
+          "required": false,
+          "default": null,
+          "desc": "detect_style 工具的返回（可选）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "session_search",
+      "group": "研究工作台",
+      "summary": "跨会话搜索（桌面端本地会话库）：大小写不敏感匹配 user/assistant/tool 条目。",
+      "params": [
+        {
+          "name": "query",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "搜索关键词（空查询报错）。"
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "required": false,
+          "default": 50,
+          "desc": "命中上限，默认 50。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "lean_check",
+      "group": "形式化验证",
+      "summary": "Lean 4 形式化验证：对给出的 Lean 代码做真实编译校验，返回结构化诊断。",
+      "params": [
+        {
+          "name": "code",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "完整的 Lean 4 代码（可含 import/def/theorem）。"
+        },
+        {
+          "name": "timeout",
+          "type": "int",
+          "required": false,
+          "default": 60,
+          "desc": "编译超时秒数，默认 60。"
+        }
+      ],
+      "needs_approval": true,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "lean_scaffold",
+      "group": "形式化验证",
+      "summary": "把定理的自然语言陈述转成 Lean 4 定理骨架（:= by sorry，供人工补证明）。",
+      "params": [
+        {
+          "name": "statement",
+          "type": "str",
+          "required": true,
+          "default": null,
+          "desc": "定理的自然语言陈述。"
+        },
+        {
+          "name": "context",
+          "type": "str",
+          "required": false,
+          "default": "",
+          "desc": "可选背景说明（写进注释）。"
+        }
+      ],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    },
+    {
+      "name": "lean_capable_disciplines",
+      "group": "形式化验证",
+      "summary": "列出适用 Lean 4 形式化验证的学科（数学/计算机/逻辑/统计/运筹等）。",
+      "params": [],
+      "needs_approval": false,
+      "source_commit": "5f5a11553f22c2713f0e8f3381186b330cb22213"
+    }
+  ]
+}

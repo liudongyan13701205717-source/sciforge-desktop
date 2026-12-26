@@ -16,8 +16,10 @@ import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(REPO_ROOT))
+if not getattr(sys, "frozen", False):
+    # 开发态：仓库根在两级之上（sidecar.py 位于仓根）
+    REPO_ROOT = Path(__file__).resolve().parent
+    sys.path.insert(0, str(REPO_ROOT))
 
 
 def _json_bytes(obj) -> bytes:
